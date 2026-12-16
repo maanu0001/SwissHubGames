@@ -1,0 +1,8 @@
+{
+  "extends": "../../tsconfig.base.json",
+  "compilerOptions": {
+    "types": ["node"],
+    "lib": ["ES2023"]
+  },
+  "include": ["src", "../../games/**/server.ts", "../../games/**/roles.ts", "../../games/**/content.ts", "../../games/index.ts", "../../packages/shared/src"]
+}

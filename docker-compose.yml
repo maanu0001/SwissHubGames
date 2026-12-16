@@ -1,0 +1,10 @@
+services:
+  gamenight:
+    build: .
+    restart: unless-stopped
+    ports:
+      - "3001:3001"
+    environment:
+      PORT: 3001
+      # Hinter Caddy/Nginx auf 1 setzen, damit Rate-Limits die echte IP sehen.
+      TRUST_PROXY: "1"
