@@ -46,6 +46,8 @@ export interface GamePlayer {
   id: PlayerId;
   name: string;
   color: string;
+  /** Avatar-ID aus `AVATARS` (siehe avatars.ts). */
+  avatar: string;
 }
 
 /** Werkzeuge, die der Kern jedem Spiel zur Verfügung stellt. */
@@ -58,6 +60,11 @@ export interface GameContext {
   random(): number;
   /** Systemnachricht in den Raum-Chat. */
   announce(text: string): void;
+  /**
+   * Fordert eine volle Ansicht für alle an. Nur in `onTick` und `onInput`
+   * nötig – nach `onAction` und `onTimer` sendet der Kern ohnehin neu.
+   */
+  refresh(): void;
 }
 
 export interface ChatPolicy {
@@ -88,6 +95,18 @@ export interface GameModule<State = any> {
 
   /** Nur das, was dieser Spieler sehen darf. `null` = Zuschauer. */
   view(state: State, playerId: PlayerId | null): unknown;
+
+  // --- Echtzeit (optional) -------------------------------------------
+  // Für Spiele mit Bewegung oder Zeichnen. `onInput` und `onTick` lösen
+  // keine volle Ansicht aus; Änderungen gehen über `frame` an die Browser.
+
+  /** Takt in ms, z. B. 50 für 20 Bilder pro Sekunde. */
+  tickMs?: number;
+  onTick?(ctx: GameContext, state: State, dtMs: number): void;
+  /** Häufige, kleine Eingaben (Steuern, Striche). */
+  onInput?(ctx: GameContext, state: State, playerId: PlayerId, input: unknown): void;
+  /** Daten für diesen Takt und Spieler. `null` = nichts senden. */
+  frame?(state: State, playerId: PlayerId | null): unknown;
   chat?(state: State, playerId: PlayerId | null): ChatPolicy;
   isOver(state: State): boolean;
   results(state: State): GameResult[];

@@ -18,6 +18,9 @@ export interface PlayerView {
   id: PlayerId;
   name: string;
   color: string;
+  avatar: string;
+  /** Hat die laufende Runde verlassen und kann wieder beitreten. */
+  left: boolean;
   isHost: boolean;
   connected: boolean;
   /** Ist während des laufenden Spiels nur Zuschauer (z. B. Nachzügler). */
@@ -42,12 +45,13 @@ export interface ChatMessage {
   playerId?: PlayerId;
   name?: string;
   color?: string;
+  avatar?: string;
 }
 
 export interface RoundResult {
   gameId: string;
   gameName: string;
-  rows: { playerId: PlayerId; name: string; color: string; raw: number; rank: number; points: number }[];
+  rows: { playerId: PlayerId; name: string; color: string; avatar: string; raw: number; rank: number; points: number }[];
 }
 
 export interface RoomView {
@@ -74,11 +78,30 @@ export interface JoinResponse {
   playerId: PlayerId;
 }
 
+export interface Profile {
+  name: string;
+  avatar?: string;
+  color?: string;
+}
+
+/** Antwort auf `room:peek`: Gibt es meinen alten Platz noch? */
+export interface PeekResponse {
+  name: string;
+  phase: RoomPhase;
+  /** Spiel, das gerade läuft. */
+  gameName: string | null;
+  /** Ich war in diesem laufenden Spiel und kann direkt weiterspielen. */
+  inRunningGame: boolean;
+  players: number;
+}
+
 export interface ClientToServer {
-  'room:create': (payload: { name: string }, ack: Ack<JoinResponse>) => void;
-  'room:join': (payload: { code: string; name: string }, ack: Ack<JoinResponse>) => void;
+  'room:create': (payload: Profile, ack: Ack<JoinResponse>) => void;
+  'room:join': (payload: Profile & { code: string }, ack: Ack<JoinResponse>) => void;
   'room:resume': (payload: { code: string; token: string }, ack: Ack<JoinResponse>) => void;
+  'room:peek': (payload: { code: string; token: string }, ack: Ack<PeekResponse>) => void;
   'room:leave': () => void;
+  'player:profile': (payload: { avatar?: string; color?: string }, ack?: Ack) => void;
   'lobby:select': (payload: { gameId: string }, ack?: Ack) => void;
   'lobby:settings': (payload: { settings: Settings }, ack?: Ack) => void;
   'lobby:start': (ack?: Ack) => void;
@@ -88,6 +111,8 @@ export interface ClientToServer {
   'host:lobby': (ack?: Ack) => void;
   'host:resetScores': (ack?: Ack) => void;
   'game:action': (payload: { action: unknown }) => void;
+  /** Häufige Eingaben für Echtzeit-Spiele (eigenes Rate-Limit). */
+  'game:input': (payload: { input: unknown }) => void;
   'chat:send': (payload: { text: string }, ack?: Ack) => void;
 }
 
@@ -95,6 +120,8 @@ export interface ServerToClient {
   'room:state': (state: RoomView) => void;
   'room:closed': (payload: { reason: string }) => void;
   'notice': (payload: { text: string; tone?: 'info' | 'warn' }) => void;
+  /** Echtzeit-Daten des laufenden Spiels. */
+  'game:frame': (payload: { gameId: string; frame: unknown }) => void;
 }
 
 /** Abendpunkte nach Rang: Platz 1 = 10 Punkte. */

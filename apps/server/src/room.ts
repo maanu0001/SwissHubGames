@@ -10,12 +10,12 @@ import {
   type RoundResult,
 } from '../../../packages/shared/src/protocol.ts';
 import { cleanText, filterWords } from '../../../packages/shared/src/text.ts';
+import { AVATARS, PLAYER_COLORS, isAvatar, isPlayerColor } from '../../../packages/shared/src/avatars.ts';
 
-/** Gut unterscheidbare Spielerfarben auf dunklem Grund. */
-export const PLAYER_COLORS = [
-  '#ff5a5f', '#4ea8ff', '#3ddc97', '#ffb84d', '#c084fc', '#2dd4bf',
-  '#f472b6', '#a3e635', '#fb923c', '#60a5fa', '#e879f9', '#facc15',
-];
+export { PLAYER_COLORS };
+
+/** So viele verlassene Plätze merkt sich ein Raum für «Wieder beitreten». */
+export const DEPARTED_MAX = 60;
 
 export const RECONNECT_GRACE_MS = 60_000;
 export const HOST_HANDOVER_MS = 20_000;
@@ -25,7 +25,10 @@ export interface PlayerRecord {
   token: string;
   name: string;
   color: string;
+  avatar: string;
   connected: boolean;
+  /** Hat die laufende Runde bewusst verlassen. */
+  left: boolean;
   spectator: boolean;
   score: number;
   joinedAt: number;
@@ -37,6 +40,7 @@ interface ActiveGame {
   state: any;
   participants: GamePlayer[];
   timers: Map<string, NodeJS.Timeout>;
+  ticker: NodeJS.Timeout | null;
   over: boolean;
 }
 
@@ -48,12 +52,16 @@ export interface RoomHooks {
   changed(room: Room): void;
   /** Spieler wurde entfernt (gekickt oder Frist abgelaufen). */
   removed(room: Room, player: PlayerRecord, reason: string): void;
+  /** Echtzeit-Takt: Frames an alle senden. */
+  frame?(room: Room): void;
 }
 
 const fail = (error: string): RoomError => ({ ok: false, error });
 
 export class Room {
   readonly players = new Map<PlayerId, PlayerRecord>();
+  /** Verlassene Plätze (Token → Spieler), damit man wieder beitreten kann. */
+  readonly departed = new Map<string, PlayerRecord>();
   hostId: PlayerId | null = null;
   phase: RoomPhase = 'lobby';
   selectedGameId: string | null = null;
@@ -95,18 +103,23 @@ export class Room {
     return null;
   }
 
-  addPlayer(rawName: string): RoomOk<{ player: PlayerRecord }> | RoomError {
+  private freeColor() {
+    const used = new Set([...this.players.values()].map((p) => p.color));
+    return PLAYER_COLORS.find((c) => !used.has(c)) ?? PLAYER_COLORS[this.players.size % PLAYER_COLORS.length];
+  }
+
+  addPlayer(rawName: string, avatar?: unknown, color?: unknown): RoomOk<{ player: PlayerRecord }> | RoomError {
     if (this.players.size >= LIMITS.playersPerRoom) return fail('Dieser Raum ist voll.');
     const name = this.uniqueName(rawName);
     if (!name) return fail('Bitte gib einen Namen ein.');
-    const used = new Set([...this.players.values()].map((p) => p.color));
-    const color = PLAYER_COLORS.find((c) => !used.has(c)) ?? PLAYER_COLORS[this.players.size % PLAYER_COLORS.length];
     const player: PlayerRecord = {
       id: randomUUID().slice(0, 12),
       token: randomBytes(24).toString('base64url'),
       name,
-      color,
+      color: isPlayerColor(color) ? color : this.freeColor(),
+      avatar: isAvatar(avatar) ? avatar : AVATARS[Math.floor(this.random() * AVATARS.length)].id,
       connected: true,
+      left: false,
       // Nachzügler schauen bis zum nächsten Spiel zu.
       spectator: this.phase !== 'lobby',
       score: 0,
@@ -125,13 +138,102 @@ export class Room {
     return undefined;
   }
 
+  /** Was weiss der Raum über einen alten Platz? Für «Wieder beitreten». */
+  peek(token: string) {
+    const active = this.findByToken(token);
+    const player = active ?? this.departed.get(token);
+    if (!player) return null;
+    return {
+      name: player.name,
+      phase: this.phase,
+      gameName: this.phase === 'playing' && this.game ? this.game.module.meta.name : null,
+      inRunningGame: Boolean(active && this.isParticipant(active.id)),
+      players: this.connectedCount,
+    };
+  }
+
+  /** Setzt einen Platz fort: aktiv (Reload) oder verlassen (Wieder beitreten). */
+  resume(token: string): RoomOk<{ player: PlayerRecord }> | RoomError {
+    const active = this.findByToken(token);
+    if (active) {
+      this.connect(active);
+      return { ok: true, player: active };
+    }
+    const old = this.departed.get(token);
+    if (!old) return fail('Diese Sitzung ist abgelaufen.');
+    if (this.players.size >= LIMITS.playersPerRoom) return fail('Dieser Raum ist inzwischen voll.');
+    this.departed.delete(token);
+    const taken = [...this.players.values()].some((p) => p.name.toLowerCase() === old.name.toLowerCase());
+    const player: PlayerRecord = {
+      ...old,
+      name: taken ? (this.uniqueName(old.name) ?? old.name) : old.name,
+      connected: true,
+      left: false,
+      spectator: this.phase !== 'lobby',
+      graceTimer: null,
+    };
+    this.players.set(player.id, player);
+    if (!this.hostId) this.hostId = player.id;
+    this.system(`${player.name} ist wieder da.`);
+    this.checkHost();
+    this.touch();
+    return { ok: true, player };
+  }
+
+  /** Avatar oder Farbe ändern. */
+  updateProfile(playerId: PlayerId, raw: { avatar?: unknown; color?: unknown }) {
+    const player = this.players.get(playerId);
+    if (!player) return fail('Du bist nicht im Raum.');
+    if (raw.avatar !== undefined) {
+      if (!isAvatar(raw.avatar)) return fail('Diesen Avatar gibt es nicht.');
+      player.avatar = raw.avatar;
+    }
+    if (raw.color !== undefined) {
+      if (!isPlayerColor(raw.color)) return fail('Diese Farbe gibt es nicht.');
+      player.color = raw.color;
+    }
+    // Laufendes Spiel: neue Farbe und neuer Avatar gelten ab sofort auch dort.
+    const gp = this.game?.participants.find((p) => p.id === playerId);
+    if (gp) {
+      gp.avatar = player.avatar;
+      gp.color = player.color;
+    }
+    this.touch();
+    return { ok: true } as const;
+  }
+
+  /**
+   * Bewusst gehen. In einem laufenden Spiel bleibt der Platz reserviert
+   * (das Spiel behandelt dich als abwesend); sonst wird er gemerkt, damit
+   * du mit «Wieder beitreten» samt Abendpunkten zurückkommst.
+   */
+  leave(playerId: PlayerId) {
+    const player = this.players.get(playerId);
+    if (!player) return;
+    if (this.isParticipant(playerId)) {
+      if (player.graceTimer) clearTimeout(player.graceTimer);
+      player.graceTimer = null;
+      const wasConnected = player.connected;
+      player.connected = false;
+      player.left = true;
+      if (wasConnected) this.runGame((ctx, g) => g.module.onPlayerLeave?.(ctx, g.state, playerId));
+      this.system(`${player.name} hat die Runde verlassen.`);
+      if (this.hostId === playerId) this.pickNewHost();
+      this.touch();
+      return;
+    }
+    this.remove(playerId, 'Du hast den Raum verlassen.', true);
+  }
+
   connect(player: PlayerRecord) {
     if (player.graceTimer) clearTimeout(player.graceTimer);
     player.graceTimer = null;
     const wasAway = !player.connected;
     player.connected = true;
+    const wasLeft = player.left;
+    player.left = false;
     if (wasAway) {
-      this.system(`${player.name} ist zurück.`);
+      this.system(wasLeft ? `${player.name} ist wieder in der Runde.` : `${player.name} ist zurück.`);
       if (this.isParticipant(player.id)) this.runGame((ctx, g) => g.module.onPlayerReturn?.(ctx, g.state, player.id));
     }
     this.checkHost();
@@ -145,21 +247,27 @@ export class Room {
     player.graceTimer = setTimeout(() => {
       player.graceTimer = null;
       // In der Lobby wird der Platz frei, in einem laufenden Spiel bleibt er reserviert.
-      if (!player.connected && !this.isParticipant(player.id)) this.remove(player.id, 'Verbindung verloren.');
+      if (!player.connected && !this.isParticipant(player.id)) this.remove(player.id, 'Verbindung verloren.', true);
     }, RECONNECT_GRACE_MS);
     player.graceTimer.unref?.();
     this.checkHost();
     this.touch();
   }
 
-  remove(playerId: PlayerId, reason: string) {
+  /** Entfernt einen Spieler. `keep` merkt sich den Platz für «Wieder beitreten». */
+  remove(playerId: PlayerId, reason: string, keep = false) {
     const player = this.players.get(playerId);
     if (!player) return;
     if (player.graceTimer) clearTimeout(player.graceTimer);
+    player.graceTimer = null;
     if (player.connected && this.isParticipant(playerId)) {
       this.runGame((ctx, g) => g.module.onPlayerLeave?.(ctx, g.state, playerId));
     }
     this.players.delete(playerId);
+    if (keep) {
+      this.departed.set(player.token, { ...player, connected: false });
+      while (this.departed.size > DEPARTED_MAX) this.departed.delete(this.departed.keys().next().value!);
+    }
     this.system(`${player.name} hat den Raum verlassen.`);
     if (this.hostId === playerId) {
       this.hostId = null;
@@ -170,8 +278,8 @@ export class Room {
   }
 
   private pickNewHost() {
-    const candidates = [...this.players.values()].filter((p) => p.connected).sort((a, b) => a.joinedAt - b.joinedAt);
-    const next = candidates[0] ?? [...this.players.values()][0];
+    const candidates = [...this.players.values()].filter((p) => p.connected && !p.left).sort((a, b) => a.joinedAt - b.joinedAt);
+    const next = candidates[0] ?? [...this.players.values()].find((p) => !p.left) ?? [...this.players.values()][0];
     this.hostId = next?.id ?? null;
     if (next) this.system(`${next.name} ist jetzt Host.`);
   }
@@ -256,16 +364,17 @@ export class Room {
     if (ready.length < module.meta.minPlayers) return fail(`${module.meta.name} braucht mindestens ${module.meta.minPlayers} Spieler.`);
     if (ready.length > module.meta.maxPlayers) return fail(`${module.meta.name} ist für höchstens ${module.meta.maxPlayers} Spieler.`);
 
-    const participants: GamePlayer[] = ready.map((p) => ({ id: p.id, name: p.name, color: p.color }));
+    const participants: GamePlayer[] = ready.map((p) => ({ id: p.id, name: p.name, color: p.color, avatar: p.avatar }));
     for (const p of this.players.values()) p.spectator = !participants.some((x) => x.id === p.id);
 
-    this.game = { module, state: null, participants, timers: new Map(), over: false };
+    this.game = { module, state: null, participants, timers: new Map(), ticker: null, over: false };
     this.phase = 'playing';
     this.lastResult = null;
     const ok = this.runGame((ctx, g) => {
       g.state = module.setup(ctx, participants, this.settings);
     });
     if (!ok) return fail('Das Spiel konnte nicht starten.');
+    this.startTicker(this.game);
     this.system(`${module.meta.name} beginnt!`);
     this.touch();
     return { ok: true } as const;
@@ -274,6 +383,42 @@ export class Room {
   action(playerId: PlayerId, action: unknown) {
     if (this.phase !== 'playing' || !this.isParticipant(playerId)) return;
     this.runGame((ctx, g) => g.module.onAction(ctx, g.state, playerId, action));
+  }
+
+  /** Häufige Eingaben: ohne volle Ansicht, Ergebnis kommt mit dem nächsten Frame. */
+  input(playerId: PlayerId, input: unknown) {
+    if (this.phase !== 'playing' || !this.isParticipant(playerId)) return;
+    const game = this.game;
+    if (!game?.module.onInput) return;
+    this.runGame((ctx, g) => g.module.onInput!(ctx, g.state, playerId, input), true);
+  }
+
+  private startTicker(game: ActiveGame) {
+    const ms = game.module.tickMs;
+    if (!ms || !game.module.onTick) return;
+    let last = Date.now();
+    game.ticker = setInterval(() => {
+      if (this.game !== game || game.over) return;
+      const now = Date.now();
+      const dt = Math.min(250, now - last);
+      last = now;
+      this.runGame((ctx, g) => g.module.onTick!(ctx, g.state, dt), true);
+      if (this.game === game && !game.over) this.hooks.frame?.(this);
+    }, Math.max(16, ms));
+    game.ticker.unref?.();
+  }
+
+  /** Frame für einen Spieler (oder Zuschauer), `null` = nichts zu senden. */
+  frameFor(playerId: PlayerId | null): unknown {
+    const game = this.game;
+    if (!game?.state || !game.module.frame || game.over) return null;
+    const participant = playerId && game.participants.some((p) => p.id === playerId) ? playerId : null;
+    try {
+      return game.module.frame(game.state, participant);
+    } catch (error) {
+      console.error(`[room ${this.code}] frame-Fehler:`, error);
+      return null;
+    }
   }
 
   abort(by: PlayerId) {
@@ -309,7 +454,7 @@ export class Room {
     for (const p of this.players.values()) p.spectator = false;
     // Wer während des Spiels die Verbindung verlor, wird jetzt wie in der Lobby behandelt.
     for (const p of [...this.players.values()]) {
-      if (!p.connected && !p.graceTimer) this.remove(p.id, 'Verbindung verloren.');
+      if (!p.connected && !p.graceTimer) this.remove(p.id, p.left ? 'Du hast den Raum verlassen.' : 'Verbindung verloren.', true);
     }
     this.touch();
   }
@@ -317,6 +462,7 @@ export class Room {
   private stopGame() {
     if (!this.game) return;
     for (const t of this.game.timers.values()) clearTimeout(t);
+    if (this.game.ticker) clearInterval(this.game.ticker);
     this.game = null;
   }
 
@@ -324,8 +470,9 @@ export class Room {
   // Spiel ausführen
   // ------------------------------------------------------------------
 
-  private context(game: ActiveGame): GameContext {
+  private context(game: ActiveGame, onRefresh: () => void = () => {}): GameContext {
     return {
+      refresh: onRefresh,
       setTimer: (id, ms) => {
         const existing = game.timers.get(id);
         if (existing) clearTimeout(existing);
@@ -349,14 +496,22 @@ export class Room {
     };
   }
 
-  /** Führt Spielcode geschützt aus. Ein Fehler beendet das Spiel, nicht den Server. */
-  private runGame(fn: (ctx: GameContext, game: ActiveGame) => void): boolean {
+  /**
+   * Führt Spielcode geschützt aus. Ein Fehler beendet das Spiel, nicht den Server.
+   * `quiet`: keine volle Ansicht senden, ausser das Spiel verlangt es (`ctx.refresh`).
+   */
+  private runGame(fn: (ctx: GameContext, game: ActiveGame) => void, quiet = false): boolean {
     const game = this.game;
     if (!game || game.over) return false;
+    let refresh = !quiet;
     try {
-      fn(this.context(game), game);
-      if (game.state && game.module.isOver(game.state)) this.finish(game);
-      this.touch();
+      fn(this.context(game, () => (refresh = true)), game);
+      if (game.state && game.module.isOver(game.state)) {
+        this.finish(game);
+        refresh = true;
+      }
+      if (refresh) this.touch();
+      else this.lastActivity = Date.now();
       return true;
     } catch (error) {
       console.error(`[room ${this.code}] Fehler in ${game.module.meta.id}:`, error);
@@ -371,6 +526,8 @@ export class Room {
     game.over = true;
     for (const t of game.timers.values()) clearTimeout(t);
     game.timers.clear();
+    if (game.ticker) clearInterval(game.ticker);
+    game.ticker = null;
     const raw = game.module.results(game.state);
     const sorted = [...raw].sort((a, b) => b.points - a.points);
     const rows: RoundResult['rows'] = [];
@@ -384,6 +541,7 @@ export class Room {
         playerId: r.playerId,
         name: player?.name ?? fallback?.name ?? '–',
         color: player?.color ?? fallback?.color ?? '#888',
+        avatar: player?.avatar ?? fallback?.avatar ?? '',
         raw: r.points,
         rank,
         points,
@@ -403,7 +561,7 @@ export class Room {
     if (this.phase === 'playing' && game?.module.chat && game.state) {
       return game.module.chat(game.state, this.isParticipant(playerId) ? playerId : null);
     }
-    return { write: 'all', read: ['all', 'wolves', 'dead'].filter((c) => c === 'all' || this.phase !== 'lobby') };
+    return { write: 'all', read: ['all', 'wolves', 'dead', 'solved'].filter((c) => c === 'all' || this.phase !== 'lobby') };
   }
 
   system(text: string) {
@@ -425,6 +583,7 @@ export class Room {
       playerId,
       name: player.name,
       color: player.color,
+      avatar: player.avatar,
     });
     this.touch();
     return { ok: true } as const;
@@ -463,6 +622,8 @@ export class Room {
           id: p.id,
           name: p.name,
           color: p.color,
+          avatar: p.avatar,
+          left: p.left,
           isHost: this.isHost(p.id),
           connected: p.connected,
           spectator: p.spectator,

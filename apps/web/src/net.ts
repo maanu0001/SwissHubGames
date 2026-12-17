@@ -1,6 +1,8 @@
 import { io, type Socket } from 'socket.io-client';
 import { useEffect, useState, useSyncExternalStore } from 'react';
-import type { ClientToServer, JoinResponse, RoomView, ServerToClient } from '@shared/protocol.ts';
+import type { ClientToServer, JoinResponse, PeekResponse, RoomView, ServerToClient } from '@shared/protocol.ts';
+import { AVATARS, isAvatar, isPlayerColor } from '@shared/avatars.ts';
+import type { FrameSource } from '@games/client-sdk.ts';
 
 export type AppSocket = Socket<ServerToClient, ClientToServer>;
 
@@ -12,6 +14,9 @@ export const socket: AppSocket = io({ autoConnect: true, transports: ['websocket
 
 const SESSION_KEY = 'swisshub-gamenight:session';
 const NAME_KEY = 'swisshub-gamenight:name';
+const AVATAR_KEY = 'swisshub-gamenight:avatar';
+const COLOR_KEY = 'swisshub-gamenight:color';
+const LAST_KEY = 'swisshub-gamenight:last';
 
 interface Session {
   code: string;
@@ -48,6 +53,38 @@ export function loadSession(): Session | null {
 export const saveSession = (s: Session | null) => safeSet(SESSION_KEY, s ? JSON.stringify(s) : null);
 export const loadName = () => safeGet(NAME_KEY) ?? '';
 export const saveName = (name: string) => safeSet(NAME_KEY, name);
+
+export function loadAvatar(): string {
+  const saved = safeGet(AVATAR_KEY);
+  if (isAvatar(saved)) return saved;
+  const pick = AVATARS[Math.floor(Math.random() * AVATARS.length)].id;
+  safeSet(AVATAR_KEY, pick);
+  return pick;
+}
+export const saveAvatar = (id: string) => safeSet(AVATAR_KEY, id);
+export function loadColor(): string | undefined {
+  const c = safeGet(COLOR_KEY);
+  return isPlayerColor(c) ? c : undefined;
+}
+export const saveColor = (c: string) => safeSet(COLOR_KEY, c);
+
+/** Zuletzt verlassener Raum – für «Wieder beitreten». */
+export interface LastRoom {
+  code: string;
+  token: string;
+  at: number;
+}
+export function loadLastRoom(): LastRoom | null {
+  try {
+    const v = JSON.parse(safeGet(LAST_KEY) ?? 'null');
+    // Nach 3 Stunden ist der Abend sowieso vorbei.
+    if (typeof v?.code === 'string' && typeof v?.token === 'string' && Date.now() - v.at < 3 * 3600_000) return v;
+  } catch {
+    /* egal */
+  }
+  return null;
+}
+export const saveLastRoom = (v: LastRoom | null) => safeSet(LAST_KEY, v ? JSON.stringify(v) : null);
 
 // ---------------------------------------------------------------------------
 // Store
@@ -98,11 +135,37 @@ socket.on('room:state', (room) => {
   if (location.pathname !== `/r/${room.code}`) history.replaceState(null, '', `/r/${room.code}`);
 });
 socket.on('room:closed', ({ reason }) => {
+  const session = loadSession();
+  // Verbindung verloren: Platz ist gemerkt, also «Wieder beitreten» anbieten.
+  if (session && /Verbindung/.test(reason)) saveLastRoom({ code: session.code, token: session.token, at: Date.now() });
   saveSession(null);
   set({ room: null, closed: reason });
   history.replaceState(null, '', '/');
 });
 socket.on('notice', ({ text, tone }) => notify(text, tone));
+
+// ---------------------------------------------------------------------------
+// Echtzeit-Frames: eigener Kanal, damit nicht die ganze App neu zeichnet.
+// ---------------------------------------------------------------------------
+
+let lastFrame: { gameId: string; frame: unknown } | null = null;
+const frameListeners = new Set<(frame: unknown) => void>();
+socket.on('game:frame', (payload) => {
+  lastFrame = payload;
+  frameListeners.forEach((l) => l(payload.frame));
+});
+
+export const frames: FrameSource = {
+  get: () => (lastFrame && state.room?.game?.id === lastFrame.gameId ? lastFrame.frame : null),
+  subscribe(cb) {
+    frameListeners.add(cb);
+    return () => frameListeners.delete(cb);
+  },
+};
+
+export function sendInput(input: unknown) {
+  if (socket.connected) socket.volatile.emit('game:input', { input });
+}
 socket.on('connect', () => {
   set({ connected: true });
   const session = loadSession();
@@ -118,6 +181,33 @@ function resume(session: Session) {
       saveSession(null);
       set({ room: null });
     }
+  });
+}
+
+/** Fragt, ob der alte Platz noch existiert. */
+export function peekLastRoom(last: LastRoom): Promise<PeekResponse | null> {
+  return new Promise((resolve) => {
+    const done = () =>
+      socket.emit('room:peek', { code: last.code, token: last.token }, (res) => {
+        if (!res.ok) saveLastRoom(null);
+        resolve(res.ok ? (res as PeekResponse & { ok: true }) : null);
+      });
+    if (socket.connected) done();
+    else socket.once('connect', done);
+  });
+}
+
+/** «Wieder beitreten»: setzt den gemerkten Platz fort. */
+export function rejoin(last: LastRoom): Promise<string | null> {
+  return new Promise((resolve) => {
+    socket.emit('room:resume', { code: last.code, token: last.token }, (res) => {
+      if (!res.ok) {
+        saveLastRoom(null);
+        return resolve(res.error);
+      }
+      saveLastRoom(null);
+      resolve(handleJoin(res));
+    });
   });
 }
 
@@ -137,18 +227,30 @@ function handleJoin(res: Parameters<Parameters<ClientToServer['room:join']>[1]>[
   return null;
 }
 
-export function createRoom(name: string): Promise<string | null> {
+export function createRoom(name: string, avatar: string, color?: string): Promise<string | null> {
   saveName(name);
-  return new Promise((resolve) => socket.emit('room:create', { name }, (res) => resolve(handleJoin(res))));
+  saveAvatar(avatar);
+  return new Promise((resolve) => socket.emit('room:create', { name, avatar, color }, (res) => resolve(handleJoin(res))));
 }
 
-export function joinRoom(code: string, name: string): Promise<string | null> {
+export function joinRoom(code: string, name: string, avatar: string, color?: string): Promise<string | null> {
   saveName(name);
-  return new Promise((resolve) => socket.emit('room:join', { code, name }, (res) => resolve(handleJoin(res))));
+  saveAvatar(avatar);
+  return new Promise((resolve) => socket.emit('room:join', { code, name, avatar, color }, (res) => resolve(handleJoin(res))));
+}
+
+export function updateProfile(patch: { avatar?: string; color?: string }) {
+  if (patch.avatar) saveAvatar(patch.avatar);
+  if (patch.color) saveColor(patch.color);
+  socket.emit('player:profile', patch, (res) => {
+    if (!res.ok) notify(res.error, 'warn');
+  });
 }
 
 export function leaveRoom() {
   socket.emit('room:leave');
+  const session = loadSession();
+  if (session) saveLastRoom({ code: session.code, token: session.token, at: Date.now() });
   saveSession(null);
   set({ room: null, closed: null });
   history.replaceState(null, '', '/');

@@ -1,5 +1,6 @@
 import { useEffect, useState, type ReactNode } from 'react';
 import { useServerNow } from './net.ts';
+import { sfx } from '@games/sound.ts';
 
 const PATHS = {
   copy: 'M9 9h10v10H9zM5 15V5h10',
@@ -24,6 +25,10 @@ const PATHS = {
   eye: 'M2.5 12s3.5-6.5 9.5-6.5S21.5 12 21.5 12 18 18.5 12 18.5 2.5 12 2.5 12zM12 15a3 3 0 100-6 3 3 0 000 6z',
   moon: 'M20 14.5A8 8 0 119.5 4a6.5 6.5 0 0010.5 10.5z',
   sun: 'M12 4V2.5M12 21.5V20M4 12H2.5M21.5 12H20M6.3 6.3L5.2 5.2M18.8 18.8l-1.1-1.1M6.3 17.7l-1.1 1.1M18.8 5.2l-1.1 1.1M12 16.5a4.5 4.5 0 100-9 4.5 4.5 0 000 9z',
+  volume: 'M4 9.5h3.5L12 5.5v13l-4.5-4H4zM15.5 9a4 4 0 010 6M18 6.5a7.5 7.5 0 010 11',
+  mute: 'M4 9.5h3.5L12 5.5v13l-4.5-4H4zM16 9.5l5 5M21 9.5l-5 5',
+  palette: 'M12 3a9 9 0 100 18c1 0 1.5-.8 1.5-1.6 0-1.2-1-1.4-1-2.4 0-.9.7-1.5 1.6-1.5H16a5 5 0 005-5C21 6.5 17 3 12 3zM7.5 11h.01M10 7.5h.01M14.5 7.5h.01',
+  rejoin: 'M4 12a8 8 0 0113.7-5.6L20 8.7M20 4v4.7h-4.7M20 12a8 8 0 01-13.7 5.6L4 15.3M4 20v-4.7h4.7',
   skull: 'M12 3a7.5 7.5 0 00-4.5 13.5V20h9v-3.5A7.5 7.5 0 0012 3zM9.5 12.5h.01M14.5 12.5h.01M10.5 20v-2M13.5 20v-2',
 } as const;
 
@@ -37,20 +42,7 @@ export function Icon({ name, size = 18, stroke = 1.8 }: { name: IconName; size?:
   );
 }
 
-export function Avatar({ name, color, size }: { name: string; color: string; size?: 'sm' | 'lg' }) {
-  const initials = name
-    .split(/\s+/)
-    .filter(Boolean)
-    .slice(0, 2)
-    .map((w) => w[0])
-    .join('')
-    .toUpperCase();
-  return (
-    <span className={`avatar${size ? ` avatar-${size}` : ''}`} style={{ background: color }} aria-hidden="true">
-      {initials || '?'}
-    </span>
-  );
-}
+export { Avatar } from '@games/ui-kit.tsx';
 
 export function Logo({ sub }: { sub?: string }) {
   return (
@@ -72,9 +64,13 @@ export function Timer({ deadline, total }: { deadline: number | null; total?: nu
     if (deadline) setSpan(total ?? Math.max(1000, deadline - now));
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [deadline, total]);
-  if (!deadline) return null;
-  const left = Math.max(0, deadline - now);
+  const left = deadline ? Math.max(0, deadline - now) : 0;
   const secs = Math.ceil(left / 1000);
+  // Die letzten fünf Sekunden ticken hörbar.
+  useEffect(() => {
+    if (deadline && secs > 0 && secs <= 5) sfx(secs <= 3 ? 'urgent' : 'tick');
+  }, [secs, deadline]);
+  if (!deadline) return null;
   const ratio = span ? Math.min(1, left / span) : 0;
   const r = 20;
   const c = 2 * Math.PI * r;

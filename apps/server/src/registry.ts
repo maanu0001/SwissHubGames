@@ -10,6 +10,7 @@ export const EMPTY_ROOM_TTL_MS = 10 * 60_000;
 interface Output {
   broadcast(room: Room): void;
   removed(room: Room, player: PlayerRecord, reason: string): void;
+  frame(room: Room): void;
 }
 
 export class RoomRegistry {
@@ -47,6 +48,7 @@ export class RoomRegistry {
     const room = new Room(code, this.catalog, {
       changed: (r) => this.schedule(r),
       removed: (r, player, reason) => this.out.removed(r, player, reason),
+      frame: (r) => this.out.frame(r),
     });
     this.rooms.set(code, room);
     return room;
@@ -93,14 +95,16 @@ export class RoomRegistry {
     if (player) room.disconnect(player);
   }
 
+  /** Leere Räume sofort schliessen – ausser jemand kann noch «Wieder beitreten». */
   cleanup(room: Room) {
-    if (room.players.size === 0) this.delete(room.code);
+    if (room.players.size === 0 && room.departed.size === 0) this.delete(room.code);
   }
 
   private sweep() {
     const now = Date.now();
     for (const room of this.rooms.values()) {
-      if (room.players.size === 0 || (room.connectedCount === 0 && now - room.lastActivity > EMPTY_ROOM_TTL_MS)) {
+      const empty = room.players.size === 0 && room.departed.size === 0;
+      if (empty || (room.connectedCount === 0 && now - room.lastActivity > EMPTY_ROOM_TTL_MS)) {
         this.delete(room.code);
       }
     }

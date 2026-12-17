@@ -1,11 +1,14 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import type { GameClientModule, GameViewProps } from '../client-sdk.ts';
+import { Avatar as PlayerAvatar } from '../ui-kit.tsx';
+import { sfx } from '../sound.ts';
 import './slf.css';
 
 interface SlfPlayer {
   id: string;
   name: string;
   color: string;
+  avatar?: string;
   score: number;
   ready: boolean;
   absent: boolean;
@@ -43,12 +46,8 @@ function startsRight(answer: string, letter: string | null) {
   return answer.trim().length >= 2 && first === letter;
 }
 
-function Avatar({ p }: { p: { name: string; color: string } }) {
-  return (
-    <span className="avatar avatar-sm" style={{ background: p.color }} aria-hidden="true">
-      {p.name.slice(0, 1).toUpperCase()}
-    </span>
-  );
+function Avatar({ p }: { p: { name: string; color: string; avatar?: string } }) {
+  return <PlayerAvatar name={p.name} color={p.color} avatar={p.avatar} size="sm" />;
 }
 
 /** Buchstaben-Roulette während des Countdowns. */
@@ -295,6 +294,14 @@ function FinalTable({ view }: { view: SlfView }) {
 
 function View(props: GameViewProps<SlfView>) {
   const { view } = props;
+  const lastPhase = useRef(view.phase);
+  useEffect(() => {
+    if (lastPhase.current === view.phase) return;
+    lastPhase.current = view.phase;
+    if (view.phase === 'writing') sfx('reveal');
+    if (view.phase === 'stopping') sfx('buzz');
+    if (view.phase === 'review') sfx('whoosh');
+  }, [view.phase]);
   const phaseLabel: Record<SlfView['phase'], string> = {
     countdown: 'Der Buchstabe wird gezogen',
     writing: 'Schreiben',
@@ -344,6 +351,9 @@ function Cover() {
 }
 
 const module: GameClientModule = {
+  music: {
+    main: { bpm: 100, root: 57, scale: 'major', chords: [0, 4, 5, 3], lead: 'triangle', pad: 'sine', bass: true, drums: 'groove', density: 0.25, seed: 11, level: 0.55 },
+  },
   id: 'stadt-land-fluss',
   View,
   Cover,

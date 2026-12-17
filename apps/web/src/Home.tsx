@@ -1,9 +1,74 @@
-import { useMemo, useRef, useState, type FormEvent } from 'react';
+import { useEffect, useMemo, useRef, useState, type FormEvent } from 'react';
 import { GAMES } from '@games/index.ts';
-import { ROOM_CODE_ALPHABET, ROOM_CODE_LENGTH } from '@shared/protocol.ts';
-import { createRoom, joinRoom, loadName, useStore } from './net.ts';
-import { Logo, Panel } from './ui.tsx';
+import { PLAYER_COLORS } from '@shared/avatars.ts';
+import { ROOM_CODE_ALPHABET, ROOM_CODE_LENGTH, type PeekResponse } from '@shared/protocol.ts';
+import { createRoom, joinRoom, loadAvatar, loadColor, loadLastRoom, loadName, peekLastRoom, rejoin, saveAvatar, saveColor, saveLastRoom, useStore, type LastRoom } from './net.ts';
+import { Avatar, Icon, Logo, Panel } from './ui.tsx';
 import { GameCover } from './Cover.tsx';
+import { AvatarPicker } from './AvatarPicker.tsx';
+
+/** «Du warst in einer laufenden Runde – wieder beitreten» */
+function RejoinBanner() {
+  const [last, setLast] = useState<LastRoom | null>(loadLastRoom);
+  const [info, setInfo] = useState<PeekResponse | null>(null);
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  useEffect(() => {
+    if (!last) return;
+    let alive = true;
+    peekLastRoom(last).then((res) => {
+      if (!alive) return;
+      if (res) setInfo(res);
+      else setLast(null);
+    });
+    return () => {
+      alive = false;
+    };
+  }, [last]);
+  if (!last || !info) return null;
+  const running = info.inRunningGame && info.gameName;
+  return (
+    <div className="rejoin" role="status">
+      <span className="rejoin-icon">
+        <Icon name="rejoin" size={20} />
+      </span>
+      <div className="rejoin-text">
+        {running ? <span className="live">Läuft gerade</span> : <span className="meta">Raum {last.code}</span>}
+        <strong>
+          {running ? `Du warst in einer laufenden Runde ${info.gameName} – wieder beitreten?` : `Du warst im Raum ${last.code}${info.gameName ? ` (gerade: ${info.gameName})` : ''} – wieder beitreten?`}
+        </strong>
+        <span className="muted" style={{ fontSize: 13 }}>
+          {error ?? `Als ${info.name}, mit deinen Abendpunkten. ${info.players} ${info.players === 1 ? 'Person ist' : 'Personen sind'} im Raum.`}
+        </span>
+      </div>
+      <div style={{ display: 'flex', gap: '0.5rem' }}>
+        <button
+          type="button"
+          className="btn btn-ghost btn-sm"
+          onClick={() => {
+            saveLastRoom(null);
+            setLast(null);
+          }}
+        >
+          Nein danke
+        </button>
+        <button
+          type="button"
+          className="btn btn-primary"
+          disabled={busy}
+          onClick={async () => {
+            setBusy(true);
+            const err = await rejoin(last);
+            setBusy(false);
+            if (err) setError(err);
+          }}
+        >
+          Wieder beitreten
+        </button>
+      </div>
+    </div>
+  );
+}
 
 function initialCode(): string {
   const match = location.pathname.match(/^\/r\/([A-Za-z0-9]{5})/);
@@ -75,6 +140,9 @@ export function Home() {
   const [tab, setTab] = useState<'join' | 'create'>(initialCode() ? 'join' : 'create');
   const [code, setCode] = useState(initialCode);
   const [name, setName] = useState(loadName);
+  const [avatar, setAvatar] = useState(loadAvatar);
+  const [color, setColor] = useState(() => loadColor() ?? PLAYER_COLORS[Math.floor(Math.random() * PLAYER_COLORS.length)]);
+  const [picking, setPicking] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const games = useMemo(() => GAMES.filter((g) => g.meta.enabled), []);
@@ -85,7 +153,7 @@ export function Home() {
     if (!name.trim()) return setError('Wie sollen dich die anderen nennen?');
     if (tab === 'join' && code.length !== ROOM_CODE_LENGTH) return setError('Der Raumcode hat fünf Zeichen.');
     setBusy(true);
-    const err = tab === 'join' ? await joinRoom(code, name.trim()) : await createRoom(name.trim());
+    const err = tab === 'join' ? await joinRoom(code, name.trim(), avatar, color) : await createRoom(name.trim(), avatar, color);
     setBusy(false);
     if (err) setError(err);
   };
@@ -107,6 +175,8 @@ export function Home() {
           </nav>
         </header>
 
+        <RejoinBanner />
+
         <section className="hero">
           <div className="hero-title">
             <h1 className="display">
@@ -114,8 +184,8 @@ export function Home() {
               <span className="outline">Night</span>
             </h1>
             <p className="hero-lead">
-              Ein Raum für den ganzen Abend. Du teilst einen Code, alle treten bei – und der Host blättert durchs Magazin: <strong>Stadt-Land-Fluss</strong>,{' '}
-              <strong>Werwölfeln</strong> und was als Nächstes kommt. Gratis, ohne Konto, direkt im Browser.
+              Ein Raum für den ganzen Abend. Du teilst einen Code, alle treten bei – und der Host blättert durchs Magazin: <strong>Chritzli</strong>, <strong>Fondue.io</strong>,{' '}
+              <strong>Quizli</strong>, <strong>Werwölfeln</strong> und mehr. Gratis, ohne Konto, direkt im Browser.
             </p>
           </div>
 
@@ -137,18 +207,41 @@ export function Home() {
               )}
               <div>
                 <label className="label" htmlFor="name">
-                  Dein Name
+                  Dein Name und Avatar
                 </label>
-                <input
-                  id="name"
-                  className="input"
-                  value={name}
-                  maxLength={20}
-                  autoComplete="nickname"
-                  placeholder="z. B. Manu"
-                  onChange={(e) => setName(e.target.value)}
-                />
+                <div className="name-row">
+                  <button type="button" className="avatar-btn" onClick={() => setPicking((v) => !v)} aria-expanded={picking} aria-label="Avatar wählen" title="Avatar wählen">
+                    <Avatar name={name || '?'} color={color} avatar={avatar} size="lg" />
+                    <span className="edit">
+                      <Icon name="palette" size={12} />
+                    </span>
+                  </button>
+                  <input
+                    id="name"
+                    className="input"
+                    value={name}
+                    maxLength={20}
+                    autoComplete="nickname"
+                    placeholder="z. B. Manu"
+                    onChange={(e) => setName(e.target.value)}
+                  />
+                </div>
               </div>
+              {picking && (
+                <AvatarPicker
+                  name={name}
+                  avatar={avatar}
+                  color={color}
+                  onAvatar={(id) => {
+                    setAvatar(id);
+                    saveAvatar(id);
+                  }}
+                  onColor={(c) => {
+                    setColor(c);
+                    saveColor(c);
+                  }}
+                />
+              )}
               {(error || closed) && <p className="entry-error">{error ?? closed}</p>}
               <button type="submit" className="btn btn-primary btn-lg btn-block" disabled={busy || !connected}>
                 {!connected ? 'Verbinde …' : tab === 'join' ? 'Raum beitreten' : 'Raum erstellen'}

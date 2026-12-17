@@ -118,8 +118,14 @@ button.ww-token:hover { transform: translateY(-3px); border-color: var(--line-st
   display: grid; place-items: center;
   width: 3rem; height: 3rem; border-radius: 99px;
   font-weight: 800; font-size: 1.2rem; color: #0a0b10;
-  background: var(--line-strong);
+  background: var(--pc, var(--line-strong));
   box-shadow: inset 0 -3px 0 rgb(0 0 0 / 0.2);
+}
+.ww-token-avatar.glyph {
+  background: color-mix(in srgb, var(--pc) 22%, var(--raised));
+  box-shadow: inset 0 0 0 2.5px var(--pc), inset 0 -3px 0 rgb(0 0 0 / 0.2);
+  font-size: 1.6rem;
+  font-family: 'Apple Color Emoji', 'Segoe UI Emoji', 'Noto Color Emoji', sans-serif;
 }
 .ww-token.dead .ww-token-avatar { color: var(--ink-subtle); }
 .ww-token-name { font-weight: 650; font-size: 14px; max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
