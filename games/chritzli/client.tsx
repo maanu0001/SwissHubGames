@@ -492,11 +492,11 @@ function Cover() {
         <rect width="300" height="170" fill="url(#czc-bg)" />
         <g transform="rotate(-6 150 100)">
           <rect x="52" y="44" width="200" height="120" rx="8" fill="#fdf6ee" />
-          <path d="M70 140 C90 80, 120 80, 128 118 S 180 160, 196 100" fill="none" stroke="#f472b6" strokeWidth="7" strokeLinecap="round" />
-          <path d="M196 62 l9 19 l21 3 l-15 14 l4 21 l-19 -10 l-18 10 l4 -21 l-15 -14 l21 -3z" fill="#facc15" stroke="#111318" strokeWidth="3" strokeLinejoin="round" />
+          <path className="cz-cover-line" d="M70 140 C90 80, 120 80, 128 118 S 180 160, 196 100" fill="none" stroke="#f472b6" strokeWidth="7" strokeLinecap="round" />
+          <path className="cz-cover-star" d="M196 62 l9 19 l21 3 l-15 14 l4 21 l-19 -10 l-18 10 l4 -21 l-15 -14 l21 -3z" fill="#facc15" stroke="#111318" strokeWidth="3" strokeLinejoin="round" />
           <circle cx="92" cy="72" r="13" fill="none" stroke="#4ea8ff" strokeWidth="5" />
         </g>
-        <path d="M228 150 l40 -40 l11 11 l-40 40 l-16 5z" fill="#c81219" stroke="#111318" strokeWidth="3" strokeLinejoin="round" />
+        <path className="cz-cover-pen" d="M228 150 l40 -40 l11 11 l-40 40 l-16 5z" fill="#c81219" stroke="#111318" strokeWidth="3" strokeLinejoin="round" />
       </svg>
     </div>
   );

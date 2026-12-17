@@ -42,15 +42,15 @@ export function Icon({ name, size = 18, stroke = 1.8 }: { name: IconName; size?:
   );
 }
 
-export { Avatar } from '@games/ui-kit.tsx';
+export { Avatar, Confetti, CountUp } from '@games/ui-kit.tsx';
 
 export function Logo({ sub }: { sub?: string }) {
   return (
-    <a className="brand" href="/" aria-label="SwissHub GameNight – Start">
+    <a className="brand" href="/" aria-label="SwissHub Games – Start">
       <img src="/brand/swisshub-logo-128.png" alt="" width={36} height={36} />
       <span>
         <span className="brand-name">SwissHub</span>
-        <span className="brand-sub">{sub ?? 'GameNight'}</span>
+        <span className="brand-sub">{sub ?? 'Games'}</span>
       </span>
     </a>
   );

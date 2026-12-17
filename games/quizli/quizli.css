@@ -73,3 +73,12 @@
 @media (prefers-reduced-motion: reduce) {
   .qz-question, .qz-answer, .qz-result, .qz-board li, .qz-chip { animation: none; }
 }
+
+/* Cover in Bewegung: Kacheln wippen nacheinander, das Fragezeichen schwebt */
+.qz-cover-grid span { animation: qz-tile 3.2s ease-in-out infinite; }
+.qz-cover-grid span:nth-child(2) { animation-delay: 0.2s; }
+.qz-cover-grid span:nth-child(3) { animation-delay: 0.4s; }
+.qz-cover-grid span:nth-child(4) { animation-delay: 0.6s; }
+.qz-cover-q { animation: qz-float 4s ease-in-out infinite; }
+@keyframes qz-tile { 0%, 70%, 100% { transform: none; } 80% { transform: translateY(-6px) scale(1.06); } }
+@keyframes qz-float { 0%, 100% { transform: translateY(0) rotate(0); } 50% { transform: translateY(-8px) rotate(8deg); } }

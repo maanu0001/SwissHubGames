@@ -1,6 +1,6 @@
-# SwissHub GameNight
+# SwissHub Games
 
-Ein Raum für den ganzen Abend. Der Host teilt einen Code, alle treten im Browser bei, und aus dem **Magazin** wählt der Host ein Spiel nach dem anderen – ohne neue Links, ohne Konto, gratis. Gestaltet nach dem SwissHub-Designsystem von [swisshub.gg](https://swisshub.gg).
+Partyspiele und Arcade-Games im Browser – kurz allein oder einen ganzen Abend mit Freunden. Der Host teilt einen Code, alle treten im Browser bei, und aus dem **Magazin** wählt der Host ein Spiel nach dem anderen – ohne neue Links, ohne Konto, gratis. Gestaltet nach dem SwissHub-Designsystem von [swisshub.gg](https://swisshub.gg).
 
 Aktuell im Magazin:
 
@@ -11,6 +11,13 @@ Aktuell im Magazin:
 | Quizli | 1–24 | ca. 8 Min. | Schnellquiz (à la Kahoot): vier Farben, Tempo-Punkte, Serien; Schweiz, Gaming, Essen, Allgemeinwissen |
 | Stadt-Land-Fluss | 2–16 | ca. 15 Min. | eigene Kategorien, Schweizer Extras, Abstimmung über Antworten |
 | Werwölfeln | 6–18 | ca. 25 Min. | Werwolf, Dorf, Seherin, Hexe; Rudel- und Geister-Chat; App ersetzt den Spielleiter |
+| Schlängli.io | 1–16 | ca. 3 Min. | Snake-Arena für alle (à la Slither.io): Futter, Respawn, Bots, Steuerkreuz auf dem Handy |
+| Gumpi | 1–24 | ca. 3 Min. | Ein-Tipp-Arcade (à la Flappy Bird): Murmeli durch Slalomstangen, Geister der anderen, unbegrenzt Versuche |
+| Turmli | 1–24 | ca. 3 Min. | Stapeln (à la Stack): Perfekt-Kombos, Live-Skyline aller Türme, unbegrenzt Versuche |
+| Zack! | 1–24 | ca. 3 Min. | Reaktionsduell: grün, Murmeli oder Zahl – mit Finten; Millisekunden-Bestzeit |
+| Tipp-Rennen | 1–16 | ca. 5 Min. | Tipp-Wettrennen (à la TypeRacer): Schweizer Sätze, Autos auf der Strasse, WPM |
+
+Spiele, die allein gehen, haben auf der Startseite **Sofort spielen**: ein eigener Raum startet direkt, Freunde kommen per Code dazu.
 
 Dazu für alle: **Avatare** (32 Motive und 12 Farben, auf der Startseite oder per Klick auf den eigenen Avatar im Raum), **Musik und Effekte** pro Spiel mit Reglern oben rechts, und **Verlassen und wieder beitreten**: Wer eine laufende Runde verlässt, behält den Platz und sieht auf der Startseite «Du warst in einer laufenden Runde – wieder beitreten». Auch nach dem Spiel kommt man mit den Abendpunkten zurück, solange der Raum besteht.
 
@@ -70,7 +77,7 @@ scripts/         Bots für Tests und Lasttests
 4. In `games/index.ts` und `games/client.ts` eintragen.
 5. Tests mit `games/test-utils.ts` schreiben (`harness()` spult Timer von Hand vor).
 
-Echtzeit-Spiele (Bewegung, Zeichnen) setzen zusätzlich `tickMs`, `onTick`, `onInput` und `frame`: Eingaben kommen über `input(...)` mit eigenem Rate-Limit, und `frame()` liefert pro Takt nur das Nötige an jeden Browser, ohne die ganze Raumansicht neu zu senden. Beispiele: `games/fondue` und `games/chritzli`.
+Echtzeit-Spiele (Bewegung, Zeichnen) setzen zusätzlich `tickMs`, `onTick`, `onInput` und `frame`: Eingaben kommen über `input(...)` mit eigenem Rate-Limit, und `frame()` liefert pro Takt nur das Nötige an jeden Browser, ohne die ganze Raumansicht neu zu senden. Beispiele: `games/fondue`, `games/schlaengli` und `games/chritzli`. `frame()` wird pro Browser aufgerufen – was «nur einmal pro Takt» gelten soll, setzt `onTick` (siehe `sendNow` in `games/gumpi`).
 
 Entfernen: Eintrag löschen oder `meta.enabled = false`. Timer, Abstimmungen, Chat-Kanäle und das Abend-Scoreboard stellt der Kern – ein Spiel meldet nur Rohpunkte, der Kern rechnet sie nach Rang in Abendpunkte um (Platz 1 = 10).
 

@@ -72,3 +72,13 @@
 .cz-cover { position: absolute; inset: 0; }
 .cz-cover svg { width: 100%; height: 100%; display: block; }
 @media (prefers-reduced-motion: reduce) { .cz-overlay { animation: none; } }
+
+/* Cover in Bewegung: Strich zeichnet sich, Stift wackelt, Stern funkelt */
+.cz-cover-line { stroke-dasharray: 260; animation: cz-draw 4.5s ease-in-out infinite; }
+.cz-cover-pen { transform-box: fill-box; transform-origin: 0% 100%; animation: cz-pen 4.5s ease-in-out infinite; }
+.cz-cover-star { transform-box: fill-box; transform-origin: center; animation: cz-star 3s ease-in-out infinite; }
+@keyframes cz-draw { 0% { stroke-dashoffset: 260; } 45%, 85% { stroke-dashoffset: 0; } 100% { stroke-dashoffset: -260; } }
+@keyframes cz-pen { 0%, 100% { transform: translate(0, 0) rotate(0); } 25% { transform: translate(-6px, 3px) rotate(-6deg); } 50% { transform: translate(4px, -2px) rotate(4deg); } }
+@keyframes cz-star { 0%, 100% { transform: scale(1) rotate(0); } 50% { transform: scale(1.12) rotate(12deg); } }
+.cz-word { animation: cz-word-in 0.5s var(--ease) both; }
+@keyframes cz-word-in { from { opacity: 0; letter-spacing: 0.5em; } }

@@ -481,11 +481,11 @@ function Cover() {
           </radialGradient>
         </defs>
         <rect width="300" height="160" fill="url(#fdc-bg)" />
-        <circle cx="150" cy="88" r="52" fill="url(#fdc-a)" stroke="#b9822c" strokeWidth="4" />
+        <circle className="fd-cover-big" cx="150" cy="88" r="52" fill="url(#fdc-a)" stroke="#b9822c" strokeWidth="4" />
         <circle cx="132" cy="70" r="8" fill="rgb(0 0 0 / 0.12)" />
         <circle cx="172" cy="104" r="6" fill="rgb(0 0 0 / 0.12)" />
-        <circle cx="240" cy="48" r="20" fill="url(#fdc-b)" stroke="#a3262a" strokeWidth="3" />
-        <circle cx="60" cy="120" r="14" fill="#4ea8ff" stroke="#2b6aa8" strokeWidth="3" />
+        <circle className="fd-cover-flee" cx="240" cy="48" r="20" fill="url(#fdc-b)" stroke="#a3262a" strokeWidth="3" />
+        <circle className="fd-cover-flee b" cx="60" cy="120" r="14" fill="#4ea8ff" stroke="#2b6aa8" strokeWidth="3" />
         {[[40, 40], [90, 30], [220, 120], [260, 100], [200, 30], [30, 80], [100, 140], [250, 145]].map(([x, y], i) => (
           <rect key={i} x={x} y={y} width="9" height="9" rx="2" fill="#d9a45b" />
         ))}

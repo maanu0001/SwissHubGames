@@ -9,8 +9,13 @@ import werwolf from './werwolf/client.tsx';
 import chritzli from './chritzli/client.tsx';
 import fondue from './fondue/client.tsx';
 import quizli from './quizli/client.tsx';
+import zack from './zack/client.tsx';
+import gumpi from './gumpi/client.tsx';
+import schlaengli from './schlaengli/client.tsx';
+import tippRennen from './tipp-rennen/client.tsx';
+import turmli from './turmli/client.tsx';
 
-const CLIENTS: GameClientModule[] = [chritzli, fondue, quizli, stadtLandFluss, werwolf];
+const CLIENTS: GameClientModule[] = [chritzli, fondue, schlaengli, gumpi, turmli, zack, quizli, tippRennen, stadtLandFluss, werwolf];
 
 export const GAME_CLIENTS: Record<string, GameClientModule> = Object.fromEntries(CLIENTS.map((c) => [c.id, c]));
 

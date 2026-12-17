@@ -233,6 +233,19 @@ export function createRoom(name: string, avatar: string, color?: string): Promis
   return new Promise((resolve) => socket.emit('room:create', { name, avatar, color }, (res) => resolve(handleJoin(res))));
 }
 
+/** Sofort spielen: eigener Raum, Spiel gewählt und gestartet. Freunde können per Code dazukommen. */
+export async function playNow(gameId: string, name: string, avatar: string, color?: string): Promise<string | null> {
+  const err = await createRoom(name, avatar, color);
+  if (err) return err;
+  const step = (event: 'lobby:select' | 'lobby:start', payload?: unknown) =>
+    new Promise<string | null>((resolve) => {
+      const ack = (res: { ok: boolean; error?: string }) => resolve(res.ok ? null : (res.error ?? 'Das hat nicht geklappt.'));
+      if (payload === undefined) (socket.emit as any)(event, ack);
+      else (socket.emit as any)(event, payload, ack);
+    });
+  return (await step('lobby:select', { gameId })) ?? (await step('lobby:start'));
+}
+
 export function joinRoom(code: string, name: string, avatar: string, color?: string): Promise<string | null> {
   saveName(name);
   saveAvatar(avatar);

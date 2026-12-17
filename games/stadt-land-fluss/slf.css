@@ -149,3 +149,14 @@
 }
 .slf-cover-cats span:first-child { color: #fff; -webkit-text-stroke: 0; }
 .slf-input:focus-visible { outline: none; }
+
+/* Cover in Bewegung: der Buchstabe wird ausgelost */
+.slf-cover-grid span { transition: transform 0.3s var(--ease); }
+.slf-cover-grid span.hot { animation: slf-pick 3.5s ease-in-out infinite; }
+.slf-cover-grid span:nth-child(odd):not(.hot) { animation: slf-shuffle 3.5s ease-in-out infinite; }
+@keyframes slf-pick { 0%, 40% { transform: scale(1); } 55% { transform: scale(1.22) rotate(-4deg); } 70%, 100% { transform: scale(1.1); } }
+@keyframes slf-shuffle { 0%, 30% { opacity: 1; } 40% { opacity: 0.35; } 50%, 100% { opacity: 1; } }
+.slf-field { animation: slf-field-in 0.45s var(--ease) both; }
+.slf-field:nth-child(2) { animation-delay: 0.04s; } .slf-field:nth-child(3) { animation-delay: 0.08s; } .slf-field:nth-child(4) { animation-delay: 0.12s; }
+.slf-field:nth-child(5) { animation-delay: 0.16s; } .slf-field:nth-child(n + 6) { animation-delay: 0.2s; }
+@keyframes slf-field-in { from { opacity: 0; transform: translateY(8px); } }

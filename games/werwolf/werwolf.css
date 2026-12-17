@@ -162,3 +162,10 @@ button.ww-token:hover { transform: translateY(-3px); border-color: var(--line-st
   .ww-cover-eyes { animation: ww-blink 5s infinite; }
 }
 @keyframes ww-blink { 0%, 92%, 100% { opacity: 1; } 95% { opacity: 0; } }
+
+/* Cover: Mond glüht, Nebel zieht */
+.ww-cover-moon { animation: ww-moon-glow 5s ease-in-out infinite; }
+@keyframes ww-moon-glow { 0%, 100% { filter: drop-shadow(0 0 18px rgb(255 240 200 / 0.35)); } 50% { filter: drop-shadow(0 0 34px rgb(255 240 200 / 0.6)); } }
+.ww-cover::after { content: ''; position: absolute; left: -30%; right: -30%; bottom: 18%; height: 3rem; background: radial-gradient(ellipse at center, rgb(200 210 230 / 0.12), transparent 70%); animation: ww-fog 12s ease-in-out infinite alternate; pointer-events: none; }
+@keyframes ww-fog { to { transform: translateX(18%); } }
+.ww-token:hover { transform: translateY(-3px); }

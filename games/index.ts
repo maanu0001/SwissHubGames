@@ -12,5 +12,21 @@ import fondue from './fondue/server.ts';
 import quizli from './quizli/server.ts';
 import stadtLandFluss from './stadt-land-fluss/server.ts';
 import werwolf from './werwolf/server.ts';
+import zack from './zack/server.ts';
+import gumpi from './gumpi/server.ts';
+import schlaengli from './schlaengli/server.ts';
+import tippRennen from './tipp-rennen/server.ts';
+import turmli from './turmli/server.ts';
 
-export const GAMES: GameModule[] = [chritzli, fondue, quizli, stadtLandFluss, werwolf];
+export const GAMES: GameModule[] = [
+  chritzli,
+  fondue,
+  schlaengli,
+  gumpi,
+  turmli,
+  zack,
+  quizli,
+  tippRennen,
+  stadtLandFluss,
+  werwolf,
+];
