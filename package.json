@@ -1,0 +1,26 @@
+{
+  "name": "swisshub-games",
+  "private": true,
+  "version": "0.1.0",
+  "description": "SwissHub GameNight – ein Raum, viele Spiele.",
+  "type": "module",
+  "workspaces": [
+    "apps/*",
+    "packages/*"
+  ],
+  "scripts": {
+    "dev": "concurrently -k -n server,web -c red,blue \"npm:dev -w @swisshub/server\" \"npm:dev -w @swisshub/web\"",
+    "build": "npm run build -w @swisshub/web",
+    "start": "npm run start -w @swisshub/server",
+    "typecheck": "tsc -p apps/server && tsc -p apps/web",
+    "test": "vitest run"
+  },
+  "devDependencies": {
+    "concurrently": "^9.2.1",
+    "typescript": "^5.9.3",
+    "vitest": "^4.0.0"
+  },
+  "engines": {
+    "node": ">=20"
+  }
+}
