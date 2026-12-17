@@ -356,6 +356,7 @@ export const werwolf: GameModule<WwState> = {
           id: p.id,
           name: p.name,
           color: p.color,
+          avatar: p.avatar,
           alive: !dead,
           role: showRole ? s.roles[p.id] : null,
           ready: s.ready.includes(p.id),

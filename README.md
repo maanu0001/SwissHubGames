@@ -6,8 +6,13 @@ Aktuell im Magazin:
 
 | Spiel | Spieler | Dauer | Besonderes |
 | --- | --- | --- | --- |
+| Chritzli | 2–16 | ca. 15 Min. | Zeichnen und Raten (à la Skribbl): Stift, Füllen, Radierer, Rückgängig; Buchstaben-Tipps; «knapp daneben»; eigene Begriffe |
+| Fondue.io | 1–24 | ca. 4 Min. | Echtzeit-Arena (à la Agar.io): Käsekugeln fressen Brot und einander; Schwung; Käse-Bots |
+| Quizli | 1–24 | ca. 8 Min. | Schnellquiz (à la Kahoot): vier Farben, Tempo-Punkte, Serien; Schweiz, Gaming, Essen, Allgemeinwissen |
 | Stadt-Land-Fluss | 2–16 | ca. 15 Min. | eigene Kategorien, Schweizer Extras, Abstimmung über Antworten |
 | Werwölfeln | 6–18 | ca. 25 Min. | Werwolf, Dorf, Seherin, Hexe; Rudel- und Geister-Chat; App ersetzt den Spielleiter |
+
+Dazu für alle: **Avatare** (32 Motive und 12 Farben, auf der Startseite oder per Klick auf den eigenen Avatar im Raum), **Musik und Effekte** pro Spiel mit Reglern oben rechts, und **Verlassen und wieder beitreten**: Wer eine laufende Runde verlässt, behält den Platz und sieht auf der Startseite «Du warst in einer laufenden Runde – wieder beitreten». Auch nach dem Spiel kommt man mit den Abendpunkten zurück, solange der Raum besteht.
 
 ## Schnellstart
 
@@ -44,6 +49,12 @@ packages/
 games/
   index.ts       Liste der Spiele (Server)
   client.ts      Liste der Spiel-Ansichten (Browser)
+  sound.ts       Musik und Effekte (Web Audio), eigene Dateien
+  ui-kit.tsx     Avatar für Kern und Spiele
+  sounds/        eigene Audiodateien des Kerns (optional)
+  chritzli/           server.ts · client.tsx · words.ts · Tests
+  fondue/             server.ts · client.tsx · Tests (Echtzeit)
+  quizli/             server.ts · client.tsx · questions.ts · Tests
   stadt-land-fluss/   server.ts · client.tsx · content.ts · slf.css · Tests
   werwolf/            server.ts · roles.ts · client.tsx · werwolf.css · Tests
 scripts/         Bots für Tests und Lasttests
@@ -59,7 +70,23 @@ scripts/         Bots für Tests und Lasttests
 4. In `games/index.ts` und `games/client.ts` eintragen.
 5. Tests mit `games/test-utils.ts` schreiben (`harness()` spult Timer von Hand vor).
 
+Echtzeit-Spiele (Bewegung, Zeichnen) setzen zusätzlich `tickMs`, `onTick`, `onInput` und `frame`: Eingaben kommen über `input(...)` mit eigenem Rate-Limit, und `frame()` liefert pro Takt nur das Nötige an jeden Browser, ohne die ganze Raumansicht neu zu senden. Beispiele: `games/fondue` und `games/chritzli`.
+
 Entfernen: Eintrag löschen oder `meta.enabled = false`. Timer, Abstimmungen, Chat-Kanäle und das Abend-Scoreboard stellt der Kern – ein Spiel meldet nur Rohpunkte, der Kern rechnet sie nach Rang in Abendpunkte um (Platz 1 = 10).
+
+## Musik und Effekte
+
+Jedes Spiel bringt ein Musikrezept und Effekte mit (`music` und `sfx` in `client.tsx`). Der Browser erzeugt daraus Klänge per Web Audio – ohne Dateien und ohne Lizenzfragen. Eigene Audiodateien ersetzen die Rezepte, einfach ablegen und neu bauen:
+
+| Datei | Wirkung |
+| --- | --- |
+| `games/<spiel>/sounds/music-main.mp3` | Hintergrundmusik des Spiels (Schleife) |
+| `games/werwolf/sounds/music-night.mp3`, `music-day.mp3` | Stimmung je Phase (Spiele wählen sie über `musicTrack`) |
+| `games/<spiel>/sounds/<effekt>.mp3` | ersetzt einen Effekt, z. B. `correct`, `wrong`, `eat`, `whoosh` |
+| `games/sounds/music-lobby.mp3` | Musik im Magazin |
+| `games/sounds/<effekt>.mp3` | Effekte des Kerns: `join`, `leave`, `start`, `fanfare`, `tick`, `urgent`, `pop`, `click` |
+
+Erlaubt sind `.mp3`, `.ogg`, `.wav` und `.m4a`. Achte bei fremder Musik auf die Lizenz. Ton und Musik lassen sich im Raum oben rechts regeln oder stumm schalten; die Wahl bleibt im Browser gespeichert.
 
 ## Betrieb
 
@@ -99,5 +126,5 @@ Für den öffentlichen Betrieb fehlen noch Impressum und Datenschutzerklärung a
 
 - Raumzustand in Redis sichern (übersteht Neustarts, mehrere Server)
 - Melde-Knopf an die SwissHub-Moderation (Discord-Webhook)
-- Streaming-Modus für den Host, Töne bei Phasenwechsel
+- Streaming-Modus für den Host
 - Weitere Spiele und Werwolf-Rollen (Jäger, Amor, Beschützer)

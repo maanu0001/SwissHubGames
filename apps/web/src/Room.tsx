@@ -1,8 +1,11 @@
 import { useEffect, useMemo, useRef, useState, type FormEvent } from 'react';
 import type { PlayerView, RoomView } from '@shared/protocol.ts';
 import { GAME_CLIENTS } from '@games/client.ts';
-import { command, leaveRoom, notify, sendAction, sendChat, useStore } from './net.ts';
+import { getSoundPrefs, setMusic, setSoundPrefs, sfx, subscribeSoundPrefs } from '@games/sound.ts';
+import { useSyncExternalStore } from 'react';
+import { command, frames, leaveRoom, notify, sendAction, sendChat, sendInput, updateProfile, useStore } from './net.ts';
 import { Avatar, Icon, Logo, Panel, Timer, useWakeLock } from './ui.tsx';
+import { AvatarPicker } from './AvatarPicker.tsx';
 import { GameCover } from './Cover.tsx';
 import { SettingsForm } from './Settings.tsx';
 
@@ -12,6 +15,8 @@ export function Room({ room }: { room: RoomView }) {
   const [tab, setTab] = useState<Tab>('game');
   const me = room.players.find((p) => p.id === room.me.id)!;
   useWakeLock(room.phase === 'playing');
+  useRoomSounds(room);
+  const [profileOpen, setProfileOpen] = useState(false);
 
   // Ungelesene Chatnachrichten für die mobile Navigation
   const lastSeen = useRef(room.chat.messages.length);
@@ -35,11 +40,12 @@ export function Room({ room }: { room: RoomView }) {
           )}
         </div>
         <aside className="rail">
-          <Players room={room} />
+          <Players room={room} onEditMe={() => setProfileOpen(true)} />
           {room.history.length > 0 && <Scoreboard room={room} />}
           <Chat room={room} />
         </aside>
       </div>
+      {profileOpen && <ProfileDialog room={room} me={me} onClose={() => setProfileOpen(false)} />}
       <nav className="tabbar" role="tablist" aria-label="Bereiche">
         <button type="button" role="tab" aria-selected={tab === 'game'} onClick={() => setTab('game')}>
           <Icon name="grid" /> {room.phase === 'lobby' ? 'Magazin' : 'Spiel'}
@@ -52,6 +58,111 @@ export function Room({ room }: { room: RoomView }) {
           {unread > 0 && <span className="badge-dot" aria-label={`${unread} neue Nachrichten`} />}
         </button>
       </nav>
+    </div>
+  );
+}
+
+/* ------------------------------------------------------------------ */
+/* Ton                                                                 */
+/* ------------------------------------------------------------------ */
+
+/** Musik und Effekte für den Raum: Lobby-Musik, Spielmusik, Start, Sieg, Beitritt, Chat. */
+function useRoomSounds(room: RoomView) {
+  const gameId = room.game?.id ?? null;
+  const client = gameId ? GAME_CLIENTS[gameId] : undefined;
+  const track = room.phase === 'playing' && client ? (client.musicTrack?.(room.game!.view) ?? 'main') : null;
+  useEffect(() => {
+    if (room.phase === 'playing' && gameId && track) setMusic(gameId, track);
+    else setMusic('core', 'lobby');
+  }, [room.phase, gameId, track]);
+  useEffect(() => () => setMusic(null), []);
+
+  const prev = useRef({ phase: room.phase, players: room.players.length, chat: room.chat.messages.at(-1)?.id });
+  useEffect(() => {
+    const p = prev.current;
+    if (p.phase !== room.phase) {
+      if (room.phase === 'playing') sfx('start');
+      if (room.phase === 'results') sfx('fanfare');
+    }
+    if (room.players.length > p.players) sfx('join');
+    if (room.players.length < p.players) sfx('leave');
+    const last = room.chat.messages.at(-1);
+    if (last && last.id !== p.chat && last.playerId && last.playerId !== room.me.id) sfx('pop');
+    prev.current = { phase: room.phase, players: room.players.length, chat: last?.id };
+  }, [room]);
+}
+
+function useSoundPrefs() {
+  return useSyncExternalStore(subscribeSoundPrefs, getSoundPrefs);
+}
+
+function SoundButton() {
+  const prefs = useSoundPrefs();
+  const [open, setOpen] = useState(false);
+  useEffect(() => {
+    if (!open) return;
+    const close = () => setOpen(false);
+    window.addEventListener('click', close);
+    return () => window.removeEventListener('click', close);
+  }, [open]);
+  return (
+    <div className="sound-wrap" onClick={(e) => e.stopPropagation()}>
+      <button type="button" className="icon-btn" aria-label="Ton" title="Ton und Musik" aria-expanded={open} onClick={() => setOpen((v) => !v)}>
+        <Icon name={prefs.muted ? 'mute' : 'volume'} />
+      </button>
+      {open && (
+        <div className="sound-pop" role="dialog" aria-label="Ton und Musik">
+          <label>
+            Musik
+            <input type="range" min={0} max={1} step={0.05} value={prefs.music} onChange={(e) => setSoundPrefs({ music: Number(e.target.value), muted: false })} />
+          </label>
+          <label>
+            Effekte
+            <input
+              type="range"
+              min={0}
+              max={1}
+              step={0.05}
+              value={prefs.sfx}
+              onChange={(e) => setSoundPrefs({ sfx: Number(e.target.value), muted: false })}
+              onPointerUp={() => sfx('pop')}
+            />
+          </label>
+          <button type="button" className="btn btn-secondary btn-sm" onClick={() => setSoundPrefs({ muted: !prefs.muted })}>
+            <Icon name={prefs.muted ? 'volume' : 'mute'} size={15} /> {prefs.muted ? 'Ton an' : 'Alles stumm'}
+          </button>
+        </div>
+      )}
+    </div>
+  );
+}
+
+function ProfileDialog({ room, me, onClose }: { room: RoomView; me: PlayerView; onClose: () => void }) {
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => e.key === 'Escape' && onClose();
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, [onClose]);
+  return (
+    <div className="modal-back" onClick={onClose}>
+      <Panel className="modal" edge role="dialog" aria-label="Avatar wählen" onClick={(e: { stopPropagation: () => void }) => e.stopPropagation()}>
+        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '1rem' }}>
+          <h2 className="heading-md" style={{ fontWeight: 800 }}>
+            Dein Avatar
+          </h2>
+          <button type="button" className="icon-btn" aria-label="Schliessen" onClick={onClose}>
+            <Icon name="x" />
+          </button>
+        </div>
+        <AvatarPicker
+          name={me.name}
+          avatar={me.avatar}
+          color={me.color}
+          takenColors={room.players.filter((p) => p.id !== me.id).map((p) => p.color)}
+          onAvatar={(avatar) => updateProfile({ avatar })}
+          onColor={(color) => updateProfile({ color })}
+        />
+      </Panel>
     </div>
   );
 }
@@ -93,24 +204,29 @@ function RoomBar({ room }: { room: RoomView }) {
           <Icon name="link" size={16} />
         </button>
       </span>
+      <SoundButton />
       <button
         type="button"
-        className="icon-btn"
-        aria-label="Raum verlassen"
-        title="Raum verlassen"
+        className="btn btn-ghost btn-sm leave-btn"
+        aria-label={room.phase === 'playing' && !room.me.spectator ? 'Runde verlassen' : 'Raum verlassen'}
+        title="Verlassen – du kannst später wieder beitreten"
         onClick={() => {
-          if (confirmLeave()) leaveRoom();
+          if (confirmLeave(room)) leaveRoom();
         }}
       >
-        <Icon name="logout" />
+        <Icon name="logout" /> <span className="hide-sm">Verlassen</span>
       </button>
     </header>
   );
 }
 
-function confirmLeave() {
-  // Bewusst ohne Browser-Dialog-Abhängigkeit in Spielen: nur ein Klick zur Sicherheit.
-  return window.confirm('Raum wirklich verlassen? Deine Punkte bleiben im Raum zurück.');
+function confirmLeave(room: RoomView) {
+  const inGame = room.phase === 'playing' && !room.me.spectator;
+  return window.confirm(
+    inGame
+      ? 'Laufende Runde verlassen? Dein Platz bleibt reserviert – auf der Startseite kannst du jederzeit wieder beitreten.'
+      : 'Raum verlassen? Deine Abendpunkte bleiben gespeichert – auf der Startseite kannst du wieder beitreten.',
+  );
 }
 
 /* ------------------------------------------------------------------ */
@@ -256,7 +372,7 @@ function GameFrame({ room, me, finished }: { room: RoomView; me: PlayerView; fin
       </div>
       <div className="hairline" />
       <div className="game-body">
-        <View view={room.game.view} room={room} me={me} send={finished ? () => {} : sendAction} />
+        <View view={room.game.view} room={room} me={me} send={finished ? () => {} : sendAction} input={finished ? () => {} : sendInput} frames={frames} />
       </div>
     </Panel>
   );
@@ -289,7 +405,7 @@ function Results({ room }: { room: RoomView }) {
         {order.map((row, i) =>
           row ? (
             <div key={row.playerId} className={`podium-step${i === 1 ? ' first' : ''}`}>
-              <Avatar name={row.name} color={row.color} size="lg" />
+              <Avatar name={row.name} color={row.color} avatar={row.avatar} size="lg" />
               <span className="pname">{row.name}</span>
               <div className="block" style={{ height: heights[i] }}>
                 {row.rank}
@@ -315,7 +431,7 @@ function Results({ room }: { room: RoomView }) {
               <td className="subtle numeric">{r.rank}</td>
               <td>
                 <span style={{ display: 'inline-flex', alignItems: 'center', gap: '0.55rem' }}>
-                  <Avatar name={r.name} color={r.color} size="sm" /> {r.name}
+                  <Avatar name={r.name} color={r.color} avatar={r.avatar} size="sm" /> {r.name}
                 </span>
               </td>
               <td className="num subtle">{r.raw}</td>
@@ -334,7 +450,7 @@ function Results({ room }: { room: RoomView }) {
 /* Seitenleiste                                                        */
 /* ------------------------------------------------------------------ */
 
-function Players({ room }: { room: RoomView }) {
+function Players({ room, onEditMe }: { room: RoomView; onEditMe: () => void }) {
   const [menu, setMenu] = useState<string | null>(null);
   const online = room.players.filter((p) => p.connected).length;
   useEffect(() => {
@@ -354,12 +470,21 @@ function Players({ room }: { room: RoomView }) {
       </div>
       <ul className="player-list">
         {room.players.map((p) => (
-          <li key={p.id} className={`player-row${p.connected ? '' : ' offline'}`}>
-            <Avatar name={p.name} color={p.color} />
+          <li key={p.id} className={`player-row${p.connected ? '' : ' offline'}${p.left ? ' left-round' : ''}`}>
+            {p.id === room.me.id ? (
+              <button type="button" className="avatar-btn" onClick={onEditMe} aria-label="Avatar ändern" title="Avatar ändern">
+                <Avatar name={p.name} color={p.color} avatar={p.avatar} />
+                <span className="edit">
+                  <Icon name="palette" size={11} />
+                </span>
+              </button>
+            ) : (
+              <Avatar name={p.name} color={p.color} avatar={p.avatar} />
+            )}
             <span className="name">
               {p.name}
               {p.id === room.me.id ? ' (du)' : ''}
-              <small>{!p.connected ? 'Verbindung weg' : p.spectator ? 'Schaut zu' : p.isHost ? 'Host' : 'Dabei'}</small>
+              <small>{p.left ? 'Hat die Runde verlassen' : !p.connected ? 'Verbindung weg' : p.spectator ? 'Schaut zu' : p.isHost ? 'Host' : 'Dabei'}</small>
             </span>
             {p.isHost && (
               <span title="Host" style={{ color: 'var(--warning-text)' }}>
@@ -441,6 +566,8 @@ function Scoreboard({ room }: { room: RoomView }) {
   );
 }
 
+const CHANNEL_LABELS: Record<string, string> = { wolves: 'Rudel', dead: 'Geister', solved: 'Erraten' };
+
 function Chat({ room }: { room: RoomView }) {
   const [text, setText] = useState('');
   const log = useRef<HTMLDivElement>(null);
@@ -482,7 +609,7 @@ function Chat({ room }: { room: RoomView }) {
         {messages.map((m) =>
           m.playerId ? (
             <p key={m.id} className="chat-msg">
-              {m.channel !== 'all' && <span className={`channel channel-${m.channel}`}>{m.channel === 'wolves' ? 'Rudel' : m.channel === 'dead' ? 'Geister' : m.channel}</span>}
+              {m.channel !== 'all' && <span className={`channel channel-${m.channel}`}>{CHANNEL_LABELS[m.channel] ?? m.channel}</span>}
               <b style={{ color: m.color }}>{m.name}</b>
               {m.text}
             </p>

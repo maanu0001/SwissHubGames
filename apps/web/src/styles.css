@@ -302,6 +302,7 @@ a { color: var(--brand-text); }
 }
 
 .avatar {
+  --pc: var(--ink-subtle);
   flex: none;
   display: inline-grid;
   place-items: center;
@@ -312,10 +313,23 @@ a { color: var(--brand-text); }
   font-weight: 800;
   color: #0a0b10;
   letter-spacing: -0.02em;
+  background: var(--pc);
   box-shadow: inset 0 -2px 0 rgb(0 0 0 / 0.18);
+  line-height: 1;
+}
+/* Avatar mit Motiv: Tier auf getönter Fläche, Spielerfarbe als Ring */
+.avatar-glyph {
+  background: color-mix(in srgb, var(--pc) 22%, var(--raised));
+  box-shadow: inset 0 0 0 2px var(--pc), inset 0 -3px 0 rgb(0 0 0 / 0.2);
+  font-size: 1.15rem;
+  font-family: 'Apple Color Emoji', 'Segoe UI Emoji', 'Noto Color Emoji', sans-serif;
 }
 .avatar-sm { width: 1.6rem; height: 1.6rem; border-radius: 0.45rem; font-size: 11px; }
+.avatar-sm.avatar-glyph { font-size: 0.9rem; box-shadow: inset 0 0 0 1.5px var(--pc); }
 .avatar-lg { width: 3rem; height: 3rem; border-radius: 0.8rem; font-size: 17px; }
+.avatar-lg.avatar-glyph { font-size: 1.6rem; box-shadow: inset 0 0 0 2.5px var(--pc), inset 0 -3px 0 rgb(0 0 0 / 0.2); }
+.avatar-xl { width: 4.5rem; height: 4.5rem; border-radius: 1.1rem; font-size: 24px; }
+.avatar-xl.avatar-glyph { font-size: 2.5rem; box-shadow: inset 0 0 0 3px var(--pc), inset 0 -4px 0 rgb(0 0 0 / 0.2); }
 
 .dot { width: 0.5rem; height: 0.5rem; border-radius: 999px; background: var(--ink-subtle); flex: none; }
 .dot-on { background: var(--success-text); box-shadow: 0 0 0 3px color-mix(in srgb, var(--success) 25%, transparent); }
@@ -582,6 +596,7 @@ button.cover:not(:disabled):hover { transform: translateY(-4px); }
 .chat-msg .channel { display: inline-block; margin-right: 0.35rem; font-size: 10.5px; padding: 0.05rem 0.4rem; border-radius: 99px; vertical-align: 1px; font-weight: 650; }
 .chat-msg .channel-wolves { background: var(--brand-soft); color: var(--brand-text); }
 .chat-msg .channel-dead { background: var(--raised); color: var(--ink-subtle); }
+.chat-msg .channel-solved { background: color-mix(in srgb, var(--success) 22%, transparent); color: var(--success-text); }
 .chat-form { display: flex; gap: 0.5rem; padding: 0.75rem; border-top: 1px solid var(--line); }
 .chat-form .input { padding: 0.55rem 0.75rem; font-size: 14px; }
 .chat-hint { padding: 0.5rem 1rem 0; font-size: 12px; color: var(--warning-text); }
@@ -749,3 +764,100 @@ a.btn { text-decoration: none; color: var(--ink); }
 a.btn-ghost { color: var(--ink-muted); }
 .cover.selected .cover-masthead span:last-child { visibility: hidden; }
 @media (max-width: 520px) { .cover.cover-soon { min-height: 9rem; } }
+
+/* ------------------------------------------------------------------ */
+/* Avatar-Wahl                                                         */
+/* ------------------------------------------------------------------ */
+
+.avatar-picker { display: grid; gap: 0.9rem; }
+.avatar-preview { display: flex; align-items: center; gap: 0.9rem; }
+.avatar-grid { display: grid; grid-template-columns: repeat(8, minmax(0, 1fr)); gap: 0.35rem; }
+.avatar-choice {
+  aspect-ratio: 1;
+  display: grid; place-items: center;
+  font-size: 1.35rem; line-height: 1;
+  font-family: 'Apple Color Emoji', 'Segoe UI Emoji', 'Noto Color Emoji', sans-serif;
+  background: var(--raised);
+  border: 1px solid var(--line);
+  border-radius: 0.6rem;
+  cursor: pointer;
+  transition: transform 160ms var(--ease), background 160ms, border-color 160ms;
+}
+.avatar-choice:hover { background: var(--hover); transform: translateY(-1px) scale(1.06); }
+.avatar-choice.on {
+  background: color-mix(in srgb, var(--pc) 22%, var(--raised));
+  border-color: var(--pc);
+  box-shadow: 0 0 0 2px color-mix(in srgb, var(--pc) 40%, transparent);
+}
+.color-row { display: flex; flex-wrap: wrap; gap: 0.4rem; }
+.color-choice {
+  width: 1.6rem; height: 1.6rem; border-radius: 99px; border: 0; cursor: pointer;
+  box-shadow: inset 0 -2px 0 rgb(0 0 0 / 0.2);
+  transition: transform 160ms var(--ease);
+}
+.color-choice:hover { transform: scale(1.12); }
+.color-choice.on { box-shadow: 0 0 0 2px var(--surface), 0 0 0 4px var(--ink); }
+.color-choice.taken { opacity: 0.45; }
+@media (max-width: 480px) { .avatar-grid { grid-template-columns: repeat(6, minmax(0, 1fr)); } }
+
+.name-row { display: flex; gap: 0.6rem; align-items: stretch; }
+.name-row .input { flex: 1; }
+.avatar-btn {
+  flex: none; display: grid; place-items: center; padding: 0; border: 0; background: none; cursor: pointer;
+  border-radius: 0.8rem; position: relative;
+}
+.avatar-btn:hover .avatar { transform: scale(1.05); }
+.avatar-btn .avatar { transition: transform 160ms var(--ease); }
+.avatar-btn .edit {
+  position: absolute; right: -0.3rem; bottom: -0.3rem;
+  display: grid; place-items: center; width: 1.25rem; height: 1.25rem; border-radius: 99px;
+  background: var(--ink); color: var(--void);
+}
+
+/* Wieder beitreten */
+.rejoin {
+  position: relative;
+  display: flex; gap: 1rem; align-items: center; flex-wrap: wrap;
+  padding: 1rem 1.1rem;
+  margin: 1rem 0 0.5rem;
+  border-radius: var(--r-card);
+  background: linear-gradient(100deg, color-mix(in srgb, var(--brand) 32%, var(--surface)), var(--surface) 70%);
+  border: 1px solid color-mix(in srgb, var(--brand-bright) 45%, var(--line));
+  box-shadow: var(--shadow-raised);
+  animation: rise 420ms var(--ease) both;
+}
+.rejoin .rejoin-icon {
+  display: grid; place-items: center; width: 2.6rem; height: 2.6rem; border-radius: 0.8rem;
+  background: var(--brand); color: #fff; flex: none;
+}
+.rejoin .rejoin-text { flex: 1; min-width: 14rem; }
+.rejoin .rejoin-text strong { display: block; font-size: 15.5px; }
+.rejoin .live { display: inline-flex; align-items: center; gap: 0.35rem; color: var(--brand-text); font-weight: 700; font-size: 12px; letter-spacing: 0.06em; text-transform: uppercase; }
+.rejoin .live::before { content: ''; width: 0.5rem; height: 0.5rem; border-radius: 99px; background: var(--brand-bright); animation: pulse 1.4s infinite; }
+@keyframes rise { from { opacity: 0; transform: translateY(8px); } to { opacity: 1; transform: none; } }
+@keyframes pulse { 0%, 100% { opacity: 1; } 50% { opacity: 0.3; } }
+
+/* Ton-Regler */
+.sound-pop {
+  position: absolute; right: 0; top: calc(100% + 0.5rem); z-index: 40;
+  width: 15rem; padding: 0.9rem; display: grid; gap: 0.8rem;
+  background: var(--raised); border: 1px solid var(--line-strong); border-radius: var(--r-card);
+  box-shadow: var(--shadow-lift);
+}
+.sound-pop label { display: grid; gap: 0.35rem; font-size: 13px; font-weight: 600; color: var(--ink-muted); }
+.sound-pop input[type='range'] { width: 100%; accent-color: var(--brand-bright); }
+.sound-wrap { position: relative; }
+
+/* Avatar-Dialog im Raum */
+.modal-back {
+  position: fixed; inset: 0; z-index: 60; display: grid; place-items: center; padding: 1rem;
+  background: rgb(5 6 9 / 0.72); backdrop-filter: blur(6px);
+  animation: fade 180ms ease both;
+}
+.modal { width: min(30rem, 100%); max-height: 90dvh; overflow: auto; padding: 1.25rem; }
+@keyframes fade { from { opacity: 0; } to { opacity: 1; } }
+.player-row.left-round { opacity: 0.55; }
+@media (prefers-reduced-motion: reduce) {
+  .rejoin, .modal-back { animation: none; }
+  .rejoin .live::before { animation: none; }
+}

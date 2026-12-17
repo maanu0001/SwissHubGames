@@ -41,6 +41,7 @@ interface SocketData {
   playerId?: string;
   bucket: Bucket;
   chatBucket: Bucket;
+  inputBucket: Bucket;
 }
 
 const registry = new RoomRegistry(GAMES, {
@@ -61,6 +62,24 @@ const registry = new RoomRegistry(GAMES, {
       socket.data.playerId = undefined;
     }
     registry.unbind(player.id);
+  },
+  frame(room) {
+    const game = room.game;
+    if (!game) return;
+    const gameId = game.module.meta.id;
+    let spectatorFrame: unknown = undefined;
+    for (const player of room.players.values()) {
+      const socketId = registry.socketOf(player.id);
+      if (!socketId) continue;
+      const isParticipant = game.participants.some((p) => p.id === player.id);
+      let frame: unknown;
+      if (isParticipant) frame = room.frameFor(player.id);
+      else {
+        if (spectatorFrame === undefined) spectatorFrame = room.frameFor(null);
+        frame = spectatorFrame;
+      }
+      if (frame !== null && frame !== undefined) io.to(socketId).emit('game:frame', { gameId, frame });
+    }
   },
 });
 
@@ -90,6 +109,7 @@ function ipOf(socket: Socket) {
 io.on('connection', (socket) => {
   socket.data.bucket = new Bucket(40, 8);
   socket.data.chatBucket = new Bucket(5, 1);
+  socket.data.inputBucket = new Bucket(60, 30);
   const ip = ipOf(socket);
 
   const guard = (): boolean => {
@@ -129,7 +149,7 @@ io.on('connection', (socket) => {
     leaveCurrent();
     const room = registry.create();
     if (!room) return ack({ ok: false, error: 'Gerade sind alle Räume belegt. Versuch es später.' });
-    const result = room.addPlayer(payload?.name);
+    const result = room.addPlayer(payload?.name, payload?.avatar, payload?.color);
     if (!result.ok) {
       registry.delete(room.code);
       return ack(result);
@@ -146,7 +166,7 @@ io.on('connection', (socket) => {
     const room = code.length === ROOM_CODE_LENGTH ? registry.get(code) : undefined;
     if (!room) return ack({ ok: false, error: 'Diesen Raum gibt es nicht. Prüf den Code.' });
     leaveCurrent();
-    const result = room.addPlayer(payload?.name);
+    const result = room.addPlayer(payload?.name, payload?.avatar, payload?.color);
     if (!result.ok) return ack(result);
     bind(room.code, result.player.id);
     ack({ ok: true, code: room.code, token: result.player.token, playerId: result.player.id });
@@ -157,12 +177,30 @@ io.on('connection', (socket) => {
     if (typeof ack !== 'function' || !guard()) return;
     if (!joinLimiter.take(ip)) return ack({ ok: false, error: 'Zu viele Versuche. Warte eine Minute.' });
     const room = registry.get(normalizeCode(String(payload?.code ?? '')));
-    const player = room && typeof payload?.token === 'string' ? room.findByToken(payload.token) : undefined;
-    if (!room || !player) return ack({ ok: false, error: 'Diese Sitzung ist abgelaufen.' });
-    bind(room.code, player.id);
-    room.connect(player);
-    ack({ ok: true, code: room.code, token: player.token, playerId: player.id });
+    if (!room || typeof payload?.token !== 'string') return ack({ ok: false, error: 'Diesen Raum gibt es nicht mehr.' });
+    const current = roomAndPlayer();
+    if (current && (current.room !== room || room.players.get(current.playerId)?.token !== payload.token)) leaveCurrent();
+    const result = room.resume(payload.token);
+    if (!result.ok) return ack(result);
+    bind(room.code, result.player.id);
+    ack({ ok: true, code: room.code, token: result.player.token, playerId: result.player.id });
     room.touch();
+  });
+
+  socket.on('room:peek', (payload, ack) => {
+    if (typeof ack !== 'function' || !guard()) return;
+    const room = registry.get(normalizeCode(String(payload?.code ?? '')));
+    const info = room && typeof payload?.token === 'string' ? room.peek(payload.token) : null;
+    if (!info) return ack({ ok: false, error: 'Diesen Raum gibt es nicht mehr.' });
+    ack({ ok: true, ...info });
+  });
+
+  socket.on('player:profile', (payload, ack) => {
+    const reply = typeof ack === 'function' ? ack : () => {};
+    if (!guard()) return;
+    const ctx = roomAndPlayer();
+    if (!ctx) return reply({ ok: false, error: 'Du bist in keinem Raum.' });
+    reply(ctx.room.updateProfile(ctx.playerId, { avatar: payload?.avatar, color: payload?.color }));
   });
 
   socket.on('room:leave', () => {
@@ -171,7 +209,7 @@ io.on('connection', (socket) => {
     registry.unbind(ctx.playerId);
     socket.data.code = undefined;
     socket.data.playerId = undefined;
-    ctx.room.remove(ctx.playerId, 'Du hast den Raum verlassen.');
+    ctx.room.leave(ctx.playerId);
     registry.cleanup(ctx.room);
   });
 
@@ -206,6 +244,7 @@ io.on('connection', (socket) => {
     if (!room.isHost(playerId)) return { ok: false, error: 'Nur der Host kann Personen entfernen.' };
     const target = String(payload?.playerId ?? '');
     if (target === playerId || !room.players.has(target)) return { ok: false, error: 'Diese Person ist nicht im Raum.' };
+    // Gekickt heisst: kein «Wieder beitreten».
     room.remove(target, 'Du wurdest vom Host aus dem Raum entfernt.');
     return { ok: true };
   });
@@ -215,6 +254,14 @@ io.on('connection', (socket) => {
     const ctx = roomAndPlayer();
     if (!ctx) return;
     ctx.room.action(ctx.playerId, payload?.action);
+  });
+
+  socket.on('game:input', (payload) => {
+    // Eigenes, grosszügigeres Limit: Steuern und Zeichnen senden oft.
+    if (!socket.data.inputBucket.take()) return;
+    const ctx = roomAndPlayer();
+    if (!ctx) return;
+    ctx.room.input(ctx.playerId, payload?.input);
   });
 
   socket.on('chat:send', (payload, ack) => {

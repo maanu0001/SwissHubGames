@@ -1,4 +1,6 @@
-import { useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
+import { sfx } from '../sound.ts';
+import { avatarGlyph } from '../../packages/shared/src/avatars.ts';
 import type { GameClientModule, GameViewProps } from '../client-sdk.ts';
 import type { RoleId, RoleInfo } from './roles.ts';
 import './werwolf.css';
@@ -7,6 +9,7 @@ interface WwPlayer {
   id: string;
   name: string;
   color: string;
+  avatar?: string;
   alive: boolean;
   role: RoleId | null;
   ready: boolean;
@@ -175,8 +178,8 @@ function PlayerToken({
       onClick={selectable ? onPick : undefined}
       aria-pressed={selectable ? selected : undefined}
     >
-      <span className="ww-token-avatar" style={{ background: p.alive ? p.color : undefined }}>
-        {p.alive ? p.name.slice(0, 1).toUpperCase() : '✝'}
+      <span className={`ww-token-avatar${p.alive && avatarGlyph(p.avatar) ? ' glyph' : ''}`} style={{ ['--pc' as string]: p.alive ? p.color : undefined }}>
+        {p.alive ? (avatarGlyph(p.avatar) ?? p.name.slice(0, 1).toUpperCase()) : '✝'}
       </span>
       <span className="ww-token-name">
         {p.name}
@@ -205,7 +208,20 @@ const roleName = (r: RoleId) => ROLE_NAMES[r];
 /* Ansicht                                                             */
 /* ------------------------------------------------------------------ */
 
+/** Heulen bei Einbruch der Nacht, Glocke bei Opfern am Morgen. */
+function usePhaseSounds(view: WwView) {
+  const last = useRef(view.phase);
+  useEffect(() => {
+    if (last.current === view.phase) return;
+    last.current = view.phase;
+    if (view.phase === 'night') sfx('howl', 'werwolf');
+    if ((view.phase === 'dawn' && view.lastDeaths.length > 0) || view.phase === 'dusk') sfx('death', 'werwolf');
+    if (view.phase === 'over') sfx('fanfare');
+  }, [view.phase, view.lastDeaths]);
+}
+
 function View({ view, send }: GameViewProps<WwView>) {
+  usePhaseSounds(view);
   const byId = (id: string | null) => view.players.find((p) => p.id === id);
   const name = (id: string | null) => byId(id)?.name ?? '–';
   const me = view.me;
@@ -381,6 +397,17 @@ const module: GameClientModule = {
   id: 'werwolf',
   View,
   Cover,
+  music: {
+    // Nachts: dunkler Herzschlag. Tags: ruhige, misstrauische Moll-Fläche.
+    night: { bpm: 64, root: 45, scale: 'phrygian', chords: [0, 1, 0, 6], lead: 'sine', pad: 'sawtooth', bass: true, drums: 'heartbeat', density: 0.12, seed: 13, level: 0.7 },
+    day: { bpm: 84, root: 50, scale: 'minor', chords: [0, 5, 3, 4], lead: 'triangle', pad: 'sine', bass: true, drums: 'soft', density: 0.22, seed: 8, level: 0.6 },
+    main: { bpm: 72, root: 48, scale: 'minor', chords: [0, 3, 5, 4], lead: 'sine', pad: 'triangle', bass: false, drums: 'none', density: 0.18, seed: 2, level: 0.6 },
+  },
+  sfx: {
+    death: { wave: 'sine', notes: [0, 12], step: 0, dur: 1.8, gain: 0.25 },
+    howl: { wave: 'sawtooth', notes: [-5], dur: 1.2, gain: 0.08, slide: 1.5, filter: 900 },
+  },
+  musicTrack: (view: { phase?: string }) => (view?.phase === 'night' || view?.phase === 'dusk' ? 'night' : view?.phase === 'day' || view?.phase === 'dawn' ? 'day' : 'main'),
   howTo: [
     'Alle erhalten eine geheime Rolle: Werwolf, Dorf, Seherin oder Hexe.',
     'Nachts wählen die Wölfe ein Opfer, Seherin und Hexe handeln heimlich.',

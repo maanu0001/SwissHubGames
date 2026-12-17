@@ -286,6 +286,7 @@ export const stadtLandFluss: GameModule<SlfState> = {
         id: p.id,
         name: p.name,
         color: p.color,
+        avatar: p.avatar,
         score: s.scores[p.id] ?? 0,
         ready: s.ready.includes(p.id),
         absent: s.absent.includes(p.id),

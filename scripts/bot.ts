@@ -1,6 +1,12 @@
 /** Ein Bot, der echte Partien mitspielt (für Tests und Lasttests). */
 import { io, type Socket } from 'socket.io-client';
 import type { ClientToServer, RoomView, ServerToClient } from '../packages/shared/src/protocol.ts';
+import { ALL_WORDS } from '../games/chritzli/words.ts';
+
+/** Passende Begriffe zur Maske «_ _ _ e _». */
+function candidates(mask: string) {
+  return ALL_WORDS.filter((w) => w.length === mask.length && [...mask].every((c, i) => c === '_' ? /[\p{L}\p{N}]/u.test(w[i]) : c === w[i]));
+}
 
 type S = Socket<ServerToClient, ClientToServer>;
 
@@ -34,6 +40,26 @@ export class Bot {
   send(action: unknown) {
     this.socket.emit('game:action', { action });
   }
+  input(input: unknown) {
+    this.socket.emit('game:input', { input });
+  }
+  private loop: ReturnType<typeof setInterval> | null = null;
+  private loopKey = '';
+  /** Wiederholt `fn` alle `ms`, solange `key` gleich bleibt. */
+  every(key: string, ms: number, fn: () => void) {
+    if (this.loopKey === key) return;
+    if (this.loop) clearInterval(this.loop);
+    this.loopKey = key;
+    this.loop = setInterval(() => {
+      if (this.loopKey !== key) return;
+      fn();
+    }, ms);
+  }
+  stopLoop() {
+    if (this.loop) clearInterval(this.loop);
+    this.loop = null;
+    this.loopKey = '';
+  }
   private acted = new Set<string>();
   once(key: string, fn: () => void) {
     if (this.acted.has(key)) return;
@@ -44,8 +70,46 @@ export class Bot {
   /** Einfache, aber vollständige Spiellogik je Spiel. */
   play() {
     const s = this.state;
-    if (!s || s.phase !== 'playing' || !s.game || s.me.spectator) return;
+    if (!s || s.phase !== 'playing' || !s.game || s.me.spectator) {
+      this.stopLoop();
+      return;
+    }
     const v = s.game.view as any;
+    if (s.game.id === 'chritzli') {
+      if (v.phase === 'choosing' && v.options) this.once(`cz:${v.turn}:choose`, () => this.send({ type: 'choose', index: Math.floor(Math.random() * 3) }));
+      if (v.phase === 'drawing' && v.isDrawer) {
+        // Kringel zeichnen
+        let a = Math.random() * 6;
+        const id = Math.floor(Math.random() * 1e9);
+        this.every(`cz:${v.turn}:draw`, 120, () => {
+          const pts: number[] = [];
+          for (let i = 0; i < 6; i++, a += 0.25) pts.push(Math.round(400 + Math.cos(a) * (120 + a * 6)), Math.round(300 + Math.sin(a * 1.3) * (90 + a * 4)));
+          this.input({ t: 's', id: id + Math.floor(a), c: Math.floor(a) % 16, w: 1, p: pts });
+        });
+      } else if (v.phase === 'drawing' && v.mask && !v.guessed.includes(this.id)) {
+        this.every(`cz:${v.turn}:guess`, 1500 + Math.random() * 1500, () => {
+          const view = this.state?.game?.view as any;
+          if (!view?.mask) return;
+          const list = candidates(view.mask);
+          const pick = list.length && Math.random() < 0.5 ? list[Math.floor(Math.random() * list.length)] : ['Haus', 'Katze', 'Käse', 'Berg', 'Velo'][Math.floor(Math.random() * 5)];
+          this.send({ type: 'guess', text: pick });
+        });
+      } else this.stopLoop();
+      return;
+    }
+    if (s.game.id === 'fondue') {
+      if (v.phase === 'playing') {
+        this.every('fd', 400, () => {
+          this.input({ t: 'aim', x: Math.random() * 2 - 1, y: Math.random() * 2 - 1 });
+          if (Math.random() < 0.1) this.input({ t: 'boost' });
+        });
+      }
+      return;
+    }
+    if (s.game.id === 'quizli') {
+      if (v.phase === 'question' && v.myChoice === null) this.once(`qz:${v.index}`, () => setTimeout(() => this.send({ type: 'answer', choice: Math.floor(Math.random() * 4) }), Math.random() * 2500));
+      return;
+    }
     if (s.game.id === 'stadt-land-fluss') {
       const key = `${v.round}:${v.phase}`;
       if (v.phase === 'writing' && v.letter) {

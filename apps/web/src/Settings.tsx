@@ -111,7 +111,7 @@ function TagsField({ field, value, editable, onChange }: { field: Extract<Settin
             add();
           }}
         >
-          <input className="input" value={draft} maxLength={28} placeholder="Eigene Kategorie" onChange={(e) => setDraft(e.target.value)} disabled={full} />
+          <input className="input" value={draft} maxLength={28} placeholder={field.key === 'categories' ? 'Eigene Kategorie' : 'Eigener Eintrag'} onChange={(e) => setDraft(e.target.value)} disabled={full} />
           <button type="submit" className="btn btn-secondary" disabled={!draft.trim() || full}>
             Hinzufügen
           </button>
