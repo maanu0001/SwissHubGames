@@ -106,6 +106,49 @@ export class Bot {
       }
       return;
     }
+    if (s.game.id === 'zack') {
+      const key = `zk:${v.round}`;
+      if (v.phase === 'go' && !v.myTap && !v.fake) {
+        const ms = 180 + Math.random() * 250;
+        this.once(key, () => setTimeout(() => this.send({ type: 'tap', ms: Math.round(ms) }), ms));
+      }
+      if (v.phase === 'wait' && Math.random() < 0.02) this.once(key, () => this.send({ type: 'tap' }));
+      return;
+    }
+    if (s.game.id === 'tipp-rennen') {
+      if (v.phase === 'race' && v.text) {
+        const cps = 4 + Math.random() * 4;
+        let n = 0;
+        this.every(`tr:${v.round}`, 250, () => {
+          n = Math.min(v.length, n + Math.round(cps / 4));
+          this.input({ t: 'p', n });
+          if (n >= v.length) this.stopLoop();
+        });
+      } else this.stopLoop();
+      return;
+    }
+    if (s.game.id === 'gumpi' || s.game.id === 'turmli') {
+      if (v.phase === 'play') {
+        // Ein Versuch dauert ein paar Sekunden, dann gibt es eine plausible Punktzahl.
+        let started = 0;
+        this.every(`${s.game.id}:play`, 500, () => {
+          if (!started) {
+            started = Date.now();
+            this.send({ type: 'start' });
+          } else if (Date.now() - started > 2000 + Math.random() * 6000) {
+            const secs = (Date.now() - started) / 1000;
+            this.send({ type: 'dead', score: Math.floor(secs * (s.game!.id === 'gumpi' ? 0.6 : 1.5) * Math.random()) });
+            started = 0;
+          } else if (s.game!.id === 'turmli') this.input({ t: 'h', n: Math.floor((Date.now() - started) / 900) });
+          else this.input({ t: 'pos', d: (Date.now() - started) * 0.175, y: 300, a: 1 });
+        });
+      } else this.stopLoop();
+      return;
+    }
+    if (s.game.id === 'schlaengli') {
+      if (v.phase === 'play') this.every('sl', 450, () => this.input({ t: 'dir', d: Math.floor(Math.random() * 4) }));
+      return;
+    }
     if (s.game.id === 'quizli') {
       if (v.phase === 'question' && v.myChoice === null) this.once(`qz:${v.index}`, () => setTimeout(() => this.send({ type: 'answer', choice: Math.floor(Math.random() * 4) }), Math.random() * 2500));
       return;

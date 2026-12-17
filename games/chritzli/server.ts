@@ -276,7 +276,7 @@ export const chritzli: GameModule<CzState> = {
         { value: 'hard', label: 'Knifflig' },
       ],
     },
-    { key: 'custom', label: 'Eigene Begriffe', type: 'tags', suggestions: ['SwissHub', 'Discord-Server', 'GameNight', 'Ragequit'], maxItems: 40, hint: 'Werden zusätzlich in die Auswahl gemischt.' },
+    { key: 'custom', label: 'Eigene Begriffe', type: 'tags', suggestions: ['SwissHub', 'Discord-Server', 'Zockabend', 'Ragequit'], maxItems: 40, hint: 'Werden zusätzlich in die Auswahl gemischt.' },
   ],
   defaultSettings: { rounds: 2, drawSeconds: 80, words: 'mixed', custom: [] },
 

@@ -280,7 +280,7 @@ io.on('connection', (socket) => {
 });
 
 httpServer.listen(PORT, () => {
-  console.log(`SwissHub GameNight läuft auf http://localhost:${PORT}`);
+  console.log(`SwissHub Games läuft auf http://localhost:${PORT}`);
   console.log(`Spiele im Magazin: ${GAMES.filter((g) => g.meta.enabled).map((g) => g.meta.name).join(', ')}`);
 });
 

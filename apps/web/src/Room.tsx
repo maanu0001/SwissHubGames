@@ -4,7 +4,7 @@ import { GAME_CLIENTS } from '@games/client.ts';
 import { getSoundPrefs, setMusic, setSoundPrefs, sfx, subscribeSoundPrefs } from '@games/sound.ts';
 import { useSyncExternalStore } from 'react';
 import { command, frames, leaveRoom, notify, sendAction, sendChat, sendInput, updateProfile, useStore } from './net.ts';
-import { Avatar, Icon, Logo, Panel, Timer, useWakeLock } from './ui.tsx';
+import { Avatar, Confetti, CountUp, Icon, Logo, Panel, Timer, useWakeLock } from './ui.tsx';
 import { AvatarPicker } from './AvatarPicker.tsx';
 import { GameCover } from './Cover.tsx';
 import { SettingsForm } from './Settings.tsx';
@@ -351,7 +351,7 @@ function GameFrame({ room, me, finished }: { room: RoomView; me: PlayerView; fin
   if (!client || !view) return <Panel className="panel-pad">Dieses Spiel kann hier nicht angezeigt werden.</Panel>;
   const View = client.View;
   return (
-    <Panel edge className="game-panel" style={{ ['--accent' as string]: meta?.accent }}>
+    <Panel edge className={`game-panel${finished ? ' finished' : ''}`} style={{ ['--accent' as string]: meta?.accent }}>
       <div className="game-head">
         <div className="title">
           <p className="meta">{finished ? 'Rückblick' : me.spectator ? 'Du schaust zu – nächstes Spiel bist du dabei' : 'Läuft'}</p>
@@ -386,6 +386,7 @@ function Results({ room }: { room: RoomView }) {
   const heights = ['5.5rem', '8rem', '4rem'];
   return (
     <Panel edge className="panel-pad results">
+      <Confetti key={result.gameName + result.rows.length + (top[0]?.playerId ?? '')} />
       <div style={{ display: 'flex', justifyContent: 'space-between', gap: '1rem', flexWrap: 'wrap', alignItems: 'baseline' }}>
         <div>
           <p className="meta-brand">{result.gameName} ist vorbei</p>
@@ -394,9 +395,21 @@ function Results({ room }: { room: RoomView }) {
           </h1>
         </div>
         {room.me.isHost ? (
-          <button type="button" className="btn btn-primary" onClick={() => command('host:lobby')}>
-            Zurück ins Magazin <Icon name="arrow" size={16} />
-          </button>
+          <div style={{ display: 'flex', gap: '0.5rem', flexWrap: 'wrap' }}>
+            <button
+              type="button"
+              className="btn btn-secondary"
+              onClick={() => {
+                command('host:lobby');
+                command('lobby:start');
+              }}
+            >
+              <Icon name="rejoin" size={16} /> Nochmal
+            </button>
+            <button type="button" className="btn btn-primary" onClick={() => command('host:lobby')}>
+              Zurück ins Magazin <Icon name="arrow" size={16} />
+            </button>
+          </div>
         ) : (
           <span className="muted">Der Host wählt gleich das nächste Spiel.</span>
         )}
@@ -404,7 +417,8 @@ function Results({ room }: { room: RoomView }) {
       <div className="podium" aria-label="Podest">
         {order.map((row, i) =>
           row ? (
-            <div key={row.playerId} className={`podium-step${i === 1 ? ' first' : ''}`}>
+            <div key={row.playerId} className={`podium-step${i === 1 ? ' first' : ''}`} style={{ ['--d' as string]: `${[0.35, 0.7, 0.1][i]}s` }}>
+              {i === 1 && <span className="podium-crown" aria-hidden="true">👑</span>}
               <Avatar name={row.name} color={row.color} avatar={row.avatar} size="lg" />
               <span className="pname">{row.name}</span>
               <div className="block" style={{ height: heights[i] }}>
@@ -436,7 +450,9 @@ function Results({ room }: { room: RoomView }) {
               </td>
               <td className="num subtle">{r.raw}</td>
               <td className="num">
-                <strong>+{r.points}</strong>
+                <strong>
+                  +<CountUp value={r.points} ms={1200} />
+                </strong>
               </td>
             </tr>
           ))}
@@ -555,7 +571,9 @@ function Scoreboard({ room }: { room: RoomView }) {
           <div key={p.id} className="score-row">
             <span className="rank">{i + 1}</span>
             <span style={{ fontWeight: 600, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{p.name}</span>
-            <strong className="numeric">{p.score}</strong>
+            <strong>
+              <CountUp value={p.score} />
+            </strong>
             <span className="bar">
               <i style={{ width: `${(p.score / max) * 100}%`, background: p.color }} />
             </span>

@@ -1,0 +1,23 @@
+/** Sätze für Tipp-Rennen. Kurz genug für eine Runde, mit Schweizer Einschlag. */
+export const TEXTS = [
+  'Wer zuletzt lacht, hat den Witz nicht verstanden.',
+  'Im Postauto über den Gotthard ist jede Kurve ein kleines Abenteuer.',
+  'Ein Fondue ohne Brotwürfel ist wie ein Discord ohne Memes.',
+  'Das Murmeli pfeift, sobald jemand mit der Kamera um die Ecke kommt.',
+  'Heute Abend gibt es Raclette, morgen gibt es Bauchweh.',
+  'Wer im Zug laut telefoniert, kennt bald den ganzen Wagen.',
+  'Der Bergführer sagt immer: Nur noch zehn Minuten bis zur Hütte.',
+  'Eine Kuhglocke klingt aus der Ferne viel schöner als direkt neben dem Zelt.',
+  'Ich habe nicht verloren, ich habe nur sehr langsam gewonnen.',
+  'Schnell tippen ist einfach, richtig tippen ist die Kunst.',
+  'Die Schokolade im Kühlschrank hat heute Nacht niemand gegessen. Wirklich niemand.',
+  'Auf dem Sessellift merkt man erst, wie kalt die Finger werden können.',
+  'Zockabend heisst: noch eine Runde, dann ist aber wirklich Schluss.',
+  'Der Zug hat drei Minuten Verspätung, und alle schauen sich empört an.',
+  'Mit einem Sackmesser und etwas Geduld lässt sich fast alles reparieren.',
+  'Wer am Samstag um sieben Uhr Rasen mäht, hat keine Freunde in der Nachbarschaft.',
+  'Lag ist keine Ausrede, aber eine sehr gute Erklärung.',
+  'Bei Nebel sieht der Pilatus aus wie ein grosser, grauer Wattebausch.',
+  'Der Bäcker an der Ecke hat die besten Gipfeli der ganzen Stadt.',
+  'Ein guter Host erklärt die Regeln kurz und lässt dann einfach spielen.',
+];

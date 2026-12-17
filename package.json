@@ -2,7 +2,7 @@
   "name": "swisshub-games",
   "private": true,
   "version": "0.1.0",
-  "description": "SwissHub GameNight – ein Raum, viele Spiele.",
+  "description": "SwissHub Games – ein Raum, viele Spiele.",
   "type": "module",
   "workspaces": [
     "apps/*",

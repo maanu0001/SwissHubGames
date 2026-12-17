@@ -1,0 +1,82 @@
+/* Zack! – Reaktionsduell */
+.zk { display: grid; gap: 1rem; }
+.zk-head { display: flex; align-items: center; gap: 0.75rem; flex-wrap: wrap; }
+.zk-head .muted { font-size: 14px; font-weight: 600; }
+
+.zk-pad {
+  --pad: #1a1d27;
+  position: relative; overflow: hidden; isolation: isolate;
+  display: grid; place-content: center; justify-items: center; gap: 0.4rem;
+  width: 100%; min-height: clamp(16rem, 46vh, 26rem);
+  border: 0; border-radius: var(--r-panel); cursor: pointer; color: #fff;
+  background: radial-gradient(ellipse 80% 70% at 50% 40%, color-mix(in srgb, var(--pad) 80%, #fff 8%), var(--pad));
+  box-shadow: inset 0 0 0 1px rgb(255 255 255 / 0.06), var(--shadow-raised);
+  transition: background 90ms linear, transform 120ms var(--ease);
+  touch-action: manipulation; user-select: none; -webkit-tap-highlight-color: transparent;
+}
+.zk-pad:active { transform: scale(0.99); }
+.zk-pad:disabled { cursor: default; }
+.zk-label { position: relative; z-index: 2; font-size: clamp(3rem, 11vw, 6.5rem); font-weight: 900; letter-spacing: -0.05em; line-height: 1; animation: zk-pop 260ms var(--ease) both; }
+.zk-sub { position: relative; z-index: 2; font-weight: 700; font-size: 15px; opacity: 0.85; letter-spacing: 0.02em; }
+
+.zk-pad.intro { --pad: #12202a; }
+.zk-pad.wait { --pad: #2a0d10; }
+.zk-pad.wait .zk-label { animation: zk-breathe 1.6s ease-in-out infinite; }
+.zk-pad.wait.kind-number .zk-label { animation: zk-pop 200ms var(--ease) both; font-variant-numeric: tabular-nums; }
+.zk-pad.wait.kind-murmeli { --pad: #1d2a14; }
+.zk-pad.go { --pad: #18b46b; }
+.zk-pad.go .zk-label { animation: zk-slam 220ms cubic-bezier(0.2, 1.6, 0.4, 1) both; }
+.zk-pad.go.fake.kind-green { --pad: #d9a21b; }
+.zk-pad.go.kind-murmeli { --pad: #2b3d1c; }
+.zk-pad.go.kind-number { --pad: #18b46b; }
+.zk-pad.early, .zk-pad.result.bad { --pad: #83060a; }
+.zk-pad.early .zk-label { animation: zk-shake 380ms both; }
+.zk-pad.done { --pad: #1f3b5a; }
+.zk-pad.result { --pad: #171a23; }
+.zk-pad.result.win { --pad: #14532d; }
+
+/* Wellen, die vom Zentrum ausgehen */
+.zk-rings { position: absolute; inset: 0; display: grid; place-items: center; z-index: 1; pointer-events: none; }
+.zk-rings i { position: absolute; width: 14rem; height: 14rem; border-radius: 99px; border: 2px solid rgb(255 255 255 / 0.1); animation: zk-ring 2.4s linear infinite; }
+.zk-rings i:nth-child(2) { animation-delay: 0.8s; }
+.zk-rings i:nth-child(3) { animation-delay: 1.6s; }
+.zk-pad.go .zk-rings i { border-color: rgb(255 255 255 / 0.35); animation-duration: 0.9s; }
+
+/* Murmeli-Loch */
+.zk-hole { position: absolute; left: 50%; bottom: 18%; z-index: 2; width: 9rem; height: 2.6rem; transform: translateX(-50%); border-radius: 50%; background: #0c1208; box-shadow: inset 0 6px 12px rgb(0 0 0 / 0.6); }
+.zk-critter { position: absolute; left: 50%; bottom: 0.9rem; transform: translate(-50%, 70%) scale(0.6); font-size: 5.5rem; line-height: 1; opacity: 0; transition: transform 140ms cubic-bezier(0.2, 1.6, 0.4, 1), opacity 80ms; font-family: 'Apple Color Emoji', 'Segoe UI Emoji', 'Noto Color Emoji', sans-serif; }
+.zk-hole.up .zk-critter { transform: translate(-50%, 0) scale(1); opacity: 1; }
+.zk-pad.kind-murmeli .zk-label { margin-bottom: 7rem; }
+
+.zk-times { list-style: none; margin: 0; padding: 0; display: grid; gap: 0.3rem; }
+.zk-times li { display: flex; align-items: center; gap: 0.6rem; padding: 0.45rem 0.7rem; border-radius: 0.6rem; background: var(--raised); animation: zk-in 320ms var(--ease) both; }
+.zk-times li.me { box-shadow: inset 3px 0 0 var(--accent); }
+.zk-times .n { flex: 1; font-weight: 650; }
+.zk-times .t { font-variant-numeric: tabular-nums; font-weight: 700; color: var(--success-text); }
+.zk-times .t.bad { color: var(--brand-text); }
+.zk-times strong { width: 2.5rem; text-align: right; }
+.zk-times strong.neg { color: var(--brand-text); }
+
+.zk-board { display: flex; flex-wrap: wrap; gap: 0.4rem; }
+.zk-chip { display: inline-flex; align-items: center; gap: 0.45rem; padding: 0.3rem 0.6rem 0.3rem 0.4rem; border-radius: 99px; background: var(--raised); border: 1px solid var(--line); font-size: 13.5px; transition: border-color 200ms, background 200ms; }
+.zk-chip .rank { color: var(--ink-subtle); font-weight: 700; width: 1rem; text-align: center; }
+.zk-chip small { color: var(--ink-subtle); }
+.zk-chip.me { border-color: color-mix(in srgb, var(--accent) 60%, var(--line)); }
+.zk-chip.tapped { background: color-mix(in srgb, var(--accent) 18%, var(--raised)); }
+
+.zk-cover { position: absolute; inset: 0; display: grid; place-items: center; overflow: hidden; background: radial-gradient(circle at 50% 55%, #18b46b, #0b3d27 55%, #0a0b10); }
+.zk-cover-ring { position: absolute; width: 9rem; height: 9rem; border-radius: 99px; border: 2px solid rgb(255 255 255 / 0.3); animation: zk-ring 2.6s linear infinite; }
+.zk-cover-ring.r2 { animation-delay: 1.3s; }
+.zk-cover-word { position: relative; font-size: 3.4rem; font-weight: 900; letter-spacing: -0.06em; color: #fff; transform: rotate(-6deg); text-shadow: 0 8px 30px rgb(0 0 0 / 0.35); }
+.zk-cover-ms { position: absolute; right: 1rem; bottom: 1rem; font-family: var(--font-mono); font-size: 12px; color: rgb(255 255 255 / 0.75); }
+button.cover:hover .zk-cover-word { animation: zk-slam 300ms cubic-bezier(0.2, 1.6, 0.4, 1); }
+
+@keyframes zk-pop { from { opacity: 0; transform: scale(0.8); } }
+@keyframes zk-slam { from { transform: scale(1.6); opacity: 0; } }
+@keyframes zk-breathe { 0%, 100% { opacity: 0.55; } 50% { opacity: 1; } }
+@keyframes zk-shake { 0%, 100% { transform: none; } 20% { transform: translateX(-10px); } 40% { transform: translateX(10px); } 60% { transform: translateX(-6px); } 80% { transform: translateX(6px); } }
+@keyframes zk-ring { from { transform: scale(0.4); opacity: 1; } to { transform: scale(2.6); opacity: 0; } }
+@keyframes zk-in { from { opacity: 0; transform: translateX(-8px); } }
+@media (prefers-reduced-motion: reduce) {
+  .zk-label, .zk-rings i, .zk-times li, .zk-cover-ring { animation: none !important; }
+}

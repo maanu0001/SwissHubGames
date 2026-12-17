@@ -2,7 +2,7 @@ import { useEffect, useMemo, useRef, useState, type FormEvent } from 'react';
 import { GAMES } from '@games/index.ts';
 import { PLAYER_COLORS } from '@shared/avatars.ts';
 import { ROOM_CODE_ALPHABET, ROOM_CODE_LENGTH, type PeekResponse } from '@shared/protocol.ts';
-import { createRoom, joinRoom, loadAvatar, loadColor, loadLastRoom, loadName, peekLastRoom, rejoin, saveAvatar, saveColor, saveLastRoom, useStore, type LastRoom } from './net.ts';
+import { createRoom, joinRoom, loadAvatar, loadColor, loadLastRoom, loadName, peekLastRoom, playNow, rejoin, saveAvatar, saveColor, saveLastRoom, useStore, type LastRoom } from './net.ts';
 import { Avatar, Icon, Logo, Panel } from './ui.tsx';
 import { GameCover } from './Cover.tsx';
 import { AvatarPicker } from './AvatarPicker.tsx';
@@ -158,6 +158,17 @@ export function Home() {
     if (err) setError(err);
   };
 
+  const play = async (gameId: string) => {
+    setError(null);
+    setBusy(true);
+    const err = await playNow(gameId, name.trim() || 'Gast', avatar, color);
+    setBusy(false);
+    if (err) {
+      setError(err);
+      window.scrollTo({ top: 0, behavior: 'smooth' });
+    }
+  };
+
   return (
     <main className="home">
       <div className="hero-veil" />
@@ -180,12 +191,12 @@ export function Home() {
         <section className="hero">
           <div className="hero-title">
             <h1 className="display">
-              <span>Game</span>
-              <span className="outline">Night</span>
+              <span>SwissHub</span>
+              <span className="outline">Games</span>
             </h1>
             <p className="hero-lead">
-              Ein Raum für den ganzen Abend. Du teilst einen Code, alle treten bei – und der Host blättert durchs Magazin: <strong>Chritzli</strong>, <strong>Fondue.io</strong>,{' '}
-              <strong>Quizli</strong>, <strong>Werwölfeln</strong> und mehr. Gratis, ohne Konto, direkt im Browser.
+              Kurz eine Runde <strong>Gumpi</strong> oder <strong>Turmli</strong> allein – oder ein ganzer Abend mit Freunden: Code teilen, alle treten bei, und der Host blättert durchs Magazin
+              mit <strong>Chritzli</strong>, <strong>Schlängli.io</strong>, <strong>Werwölfeln</strong> und mehr. Gratis, ohne Konto, direkt im Browser.
             </p>
           </div>
 
@@ -264,7 +275,13 @@ export function Home() {
           </div>
           <div className="magazine">
             {games.map((g, i) => (
-              <GameCover key={g.meta.id} meta={g.meta} issue={i + 1} />
+              <GameCover
+                key={g.meta.id}
+                meta={g.meta}
+                issue={i + 1}
+                onPlay={g.meta.minPlayers <= 1 ? () => play(g.meta.id) : undefined}
+                busy={busy || !connected}
+              />
             ))}
             <div className="cover cover-soon">
               <div>

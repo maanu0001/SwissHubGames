@@ -10,10 +10,13 @@ interface Props {
   disabled?: boolean;
   playable?: boolean;
   playerCount?: number;
+  /** «Sofort spielen» – nur für Spiele, die auch allein gehen. */
+  onPlay?: () => void;
+  busy?: boolean;
 }
 
 /** Magazin-Cover: Motiv des Spiels oben, Titel und Eckdaten unten. */
-export function GameCover({ meta, issue, selected, onSelect, disabled, playable = true }: Props) {
+export function GameCover({ meta, issue, selected, onSelect, disabled, playable = true, onPlay, busy }: Props) {
   const client = GAME_CLIENTS[meta.id];
   const Art = client?.Cover;
   const content = (
@@ -37,6 +40,11 @@ export function GameCover({ meta, issue, selected, onSelect, disabled, playable 
           </span>
           {!playable && <span className="badge badge-brand">Zu wenige Spieler</span>}
         </div>
+        {onPlay && (
+          <button type="button" className="btn btn-primary btn-sm cover-play" onClick={onPlay} disabled={busy}>
+            <Icon name="play" size={14} /> Sofort spielen
+          </button>
+        )}
       </div>
       {selected && (
         <span className="cover-check" aria-hidden="true">

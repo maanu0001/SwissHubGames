@@ -50,3 +50,12 @@
   .fd-feed p:nth-last-child(n + 3) { display: none; }
   .fd-me strong { font-size: 1.2rem; }
 }
+
+/* Cover in Bewegung: die grosse Kugel atmet, die kleinen fliehen */
+.fd-cover-big { transform-box: fill-box; transform-origin: center; animation: fd-breathe 3s ease-in-out infinite; }
+.fd-cover-flee { animation: fd-flee 5s ease-in-out infinite alternate; }
+.fd-cover-flee.b { animation-duration: 6.5s; animation-direction: alternate-reverse; }
+@keyframes fd-breathe { 0%, 100% { transform: scale(1); } 50% { transform: scale(1.05); } }
+@keyframes fd-flee { to { transform: translate(14px, -10px); } }
+.fd-feed p { animation: fd-feed-in 0.35s var(--ease) both; }
+@keyframes fd-feed-in { from { opacity: 0; transform: translateX(-10px); } }
