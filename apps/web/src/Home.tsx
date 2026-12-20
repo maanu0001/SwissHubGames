@@ -192,11 +192,11 @@ export function Home() {
           <div className="hero-title">
             <h1 className="display">
               <span>SwissHub</span>
-              <span className="outline">Games</span>
+              <span className="outline" data-text="Games">Games</span>
             </h1>
             <p className="hero-lead">
               Kurz eine Runde <strong>Gumpi</strong> oder <strong>Turmli</strong> allein – oder ein ganzer Abend mit Freunden: Code teilen, alle treten bei, und der Host blättert durchs Magazin
-              mit <strong>Chritzli</strong>, <strong>Schlängli.io</strong>, <strong>Werwölfeln</strong> und mehr. Gratis, ohne Konto, direkt im Browser.
+              mit <strong>Chribble</strong>, <strong>Schlängle</strong>, <strong>Werwölfeln</strong> und mehr. Gratis, ohne Konto, direkt im Browser.
             </p>
           </div>
 

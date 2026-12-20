@@ -367,8 +367,22 @@ a { color: var(--brand-text); }
 .hero-title { position: relative; }
 .hero-title .display span { display: block; }
 .hero-title .display .outline {
+  /* Inter ist eine variable Schrift mit überlappenden Konturen: Ein reiner
+     Umriss zeigt sie als Striche im «e» und «a». Darum zuerst den (doppelt
+     so breiten) Umriss malen und mit einer dunklen Füllung überdecken –
+     übrig bleibt nur die äussere Kante. */
+  position: relative;
+  color: var(--canvas);
+  -webkit-text-stroke: 3px color-mix(in srgb, var(--brand-bright) 85%, transparent);
+  paint-order: stroke fill;
+}
+.hero-title .display .outline::after {
+  content: attr(data-text);
+  position: absolute;
+  inset: 0;
   color: transparent;
-  -webkit-text-stroke: 1.5px color-mix(in srgb, var(--brand-bright) 85%, transparent);
+  -webkit-text-stroke: 0;
+  pointer-events: none;
 }
 .hero-lead { margin-top: 1.5rem; max-width: 34rem; font-size: 17px; color: var(--ink-muted); line-height: 1.6; }
 .hero-lead strong { color: var(--ink); font-weight: 650; }
@@ -890,7 +904,8 @@ a.btn-ghost { color: var(--ink-muted); }
 .hero-title .display span + span { animation-delay: 0.12s; }
 .hero-lead { animation: rise 0.9s 0.25s var(--ease) both; }
 .entry { animation: rise 0.9s 0.35s var(--ease) both; }
-.hero-title .display .outline { background: linear-gradient(100deg, transparent 40%, rgb(255 255 255 / 0.35) 50%, transparent 60%) -100% 0 / 200% 100% no-repeat; -webkit-background-clip: text; background-clip: text; animation: rise 0.9s 0.12s var(--ease) both, title-sheen 6s 1.5s ease-in-out infinite; }
+.hero-title .display .outline { animation: rise 0.9s 0.12s var(--ease) both; }
+.hero-title .display .outline::after { background: linear-gradient(100deg, transparent 40%, rgb(255 255 255 / 0.18) 50%, transparent 60%) -100% 0 / 200% 100% no-repeat; -webkit-background-clip: text; background-clip: text; animation: title-sheen 6s 1.5s ease-in-out infinite; }
 @keyframes title-sheen { 0%, 70% { background-position: 120% 0; } 100% { background-position: -120% 0; } }
 
 .magazine > * { animation: rise 0.7s var(--ease) both; }

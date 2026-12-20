@@ -1,7 +1,7 @@
 /** Ein Bot, der echte Partien mitspielt (für Tests und Lasttests). */
 import { io, type Socket } from 'socket.io-client';
 import type { ClientToServer, RoomView, ServerToClient } from '../packages/shared/src/protocol.ts';
-import { ALL_WORDS } from '../games/chritzli/words.ts';
+import { ALL_WORDS } from '../games/chribble/words.ts';
 
 /** Passende Begriffe zur Maske «_ _ _ e _». */
 function candidates(mask: string) {
@@ -75,7 +75,7 @@ export class Bot {
       return;
     }
     const v = s.game.view as any;
-    if (s.game.id === 'chritzli') {
+    if (s.game.id === 'chribble') {
       if (v.phase === 'choosing' && v.options) this.once(`cz:${v.turn}:choose`, () => this.send({ type: 'choose', index: Math.floor(Math.random() * 3) }));
       if (v.phase === 'drawing' && v.isDrawer) {
         // Kringel zeichnen
@@ -101,7 +101,7 @@ export class Bot {
       if (v.phase === 'playing') {
         this.every('fd', 400, () => {
           this.input({ t: 'aim', x: Math.random() * 2 - 1, y: Math.random() * 2 - 1 });
-          if (Math.random() < 0.1) this.input({ t: 'boost' });
+          if (Math.random() < 0.1) this.send({ type: 'split' });
         });
       }
       return;
@@ -145,11 +145,11 @@ export class Bot {
       } else this.stopLoop();
       return;
     }
-    if (s.game.id === 'schlaengli') {
-      if (v.phase === 'play') this.every('sl', 450, () => this.input({ t: 'dir', d: Math.floor(Math.random() * 4) }));
+    if (s.game.id === 'schlaengle') {
+      if (v.phase === 'play') this.every('sl', 450, () => this.input({ t: 'aim', a: Math.random() * Math.PI * 2 }));
       return;
     }
-    if (s.game.id === 'quizli') {
+    if (s.game.id === 'quizle') {
       if (v.phase === 'question' && v.myChoice === null) this.once(`qz:${v.index}`, () => setTimeout(() => this.send({ type: 'answer', choice: Math.floor(Math.random() * 4) }), Math.random() * 2500));
       return;
     }

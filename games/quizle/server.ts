@@ -2,7 +2,7 @@ import { type GameContext, type GameModule, type GamePlayer, type PlayerId, type
 import { QUESTIONS, type Question } from './questions.ts';
 
 /**
- * Quizli – Fragen mit vier Antworten, alle gleichzeitig. Wer richtig und
+ * Quizle – Fragen mit vier Antworten, alle gleichzeitig. Wer richtig und
  * schnell antwortet, holt bis zu 1000 Punkte; Serien bringen Zuschlag.
  */
 
@@ -72,10 +72,10 @@ function next(ctx: GameContext, s: QzState) {
   ask(ctx, s);
 }
 
-export const quizli: GameModule<QzState> = {
+export const quizle: GameModule<QzState> = {
   meta: {
-    id: 'quizli',
-    name: 'Quizli',
+    id: 'quizle',
+    name: 'Quizle',
     tagline: 'Vier Antworten, eine stimmt – und wer schneller drückt, holt mehr.',
     description:
       'Das Schnellquiz für alle: Eine Frage erscheint, alle tippen gleichzeitig auf eine von vier Farben. Richtig und schnell gibt bis zu 1000 Punkte, Serien bringen Zuschlag. Fragen zu Schweiz, Gaming, Essen und Allgemeinwissen.',
@@ -202,4 +202,4 @@ export const quizli: GameModule<QzState> = {
   },
 };
 
-export default quizli;
+export default quizle;

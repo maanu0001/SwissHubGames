@@ -1,5 +1,5 @@
 /**
- * Fragen für Quizli. Die erste Antwort ist immer die richtige –
+ * Fragen für Quizle. Die erste Antwort ist immer die richtige –
  * das Spiel mischt die Reihenfolge für jede Frage neu.
  */
 export interface Question {

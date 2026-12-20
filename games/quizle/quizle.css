@@ -1,4 +1,4 @@
-/* Quizli – Schnellquiz */
+/* Quizle – Schnellquiz */
 .qz { display: grid; gap: 1rem; }
 .qz .c0 { --qc: #c81219; }
 .qz .c1, .qz-cover .c1, .qz-intro .c1 { --qc: #3c7fd0; }

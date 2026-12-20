@@ -12,7 +12,7 @@ import { cleanText, filterWords, foldAnswer } from '../../packages/shared/src/te
 import { WORDS_EASY, WORDS_HARD, WORDS_MEDIUM } from './words.ts';
 
 /**
- * Chritzli – einer zeichnet, alle anderen raten.
+ * Chribble – einer zeichnet, alle anderen raten.
  *
  * Die Zeichnung ist ein Protokoll von Operationen (Striche, Füllungen).
  * Neue Striche gehen als Echtzeit-Frames an alle; Rückgängig und Löschen
@@ -247,10 +247,10 @@ const intIn = (v: unknown, min: number, max: number) => {
   return Number.isFinite(n) ? Math.min(max, Math.max(min, n)) : null;
 };
 
-export const chritzli: GameModule<CzState> = {
+export const chribble: GameModule<CzState> = {
   meta: {
-    id: 'chritzli',
-    name: 'Chritzli',
+    id: 'chribble',
+    name: 'Chribble',
     tagline: 'Eine Person chritzlet, alle anderen raten – wer schneller ist, holt mehr.',
     description:
       'Reihum zeichnet eine Person einen Begriff, die anderen tippen ihre Tipps. Je schneller du richtig liegst, desto mehr Punkte. Die Zeichnerin bekommt Punkte für jede Person, die es errät.',
@@ -480,4 +480,4 @@ export const chritzli: GameModule<CzState> = {
   },
 };
 
-export default chritzli;
+export default chribble;

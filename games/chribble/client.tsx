@@ -3,7 +3,7 @@ import type { GameClientModule, GameViewProps } from '../client-sdk.ts';
 import { sfx } from '../sound.ts';
 import { Avatar } from '../ui-kit.tsx';
 import { CANVAS_H, CANVAS_W, PALETTE, SIZES, type CzOp } from './server.ts';
-import './chritzli.css';
+import './chribble.css';
 
 interface CzPlayer {
   id: string;
@@ -31,7 +31,7 @@ interface CzView {
 }
 type Frame = { turn: number; full?: boolean; from?: number; ops: CzOp[] };
 
-const ID = 'chritzli';
+const ID = 'chribble';
 
 // ---------------------------------------------------------------------------
 // Zeichnen

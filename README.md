@@ -6,12 +6,12 @@ Aktuell im Magazin:
 
 | Spiel | Spieler | Dauer | Besonderes |
 | --- | --- | --- | --- |
-| Chritzli | 2–16 | ca. 15 Min. | Zeichnen und Raten (à la Skribbl): Stift, Füllen, Radierer, Rückgängig; Buchstaben-Tipps; «knapp daneben»; eigene Begriffe |
+| Chribble | 2–16 | ca. 15 Min. | Zeichnen und Raten (à la Skribbl): Stift, Füllen, Radierer, Rückgängig; Buchstaben-Tipps; «knapp daneben»; eigene Begriffe |
 | Fondue.io | 1–24 | ca. 4 Min. | Echtzeit-Arena (à la Agar.io): Käsekugeln fressen Brot und einander; Schwung; Käse-Bots |
-| Quizli | 1–24 | ca. 8 Min. | Schnellquiz (à la Kahoot): vier Farben, Tempo-Punkte, Serien; Schweiz, Gaming, Essen, Allgemeinwissen |
+| Quizle | 1–24 | ca. 8 Min. | Schnellquiz (à la Kahoot): vier Farben, Tempo-Punkte, Serien; Schweiz, Gaming, Essen, Allgemeinwissen |
 | Stadt-Land-Fluss | 2–16 | ca. 15 Min. | eigene Kategorien, Schweizer Extras, Abstimmung über Antworten |
 | Werwölfeln | 6–18 | ca. 25 Min. | Werwolf, Dorf, Seherin, Hexe; Rudel- und Geister-Chat; App ersetzt den Spielleiter |
-| Schlängli.io | 1–16 | ca. 3 Min. | Snake-Arena für alle (à la Slither.io): Futter, Respawn, Bots, Steuerkreuz auf dem Handy |
+| Schlängle | 1–16 | ca. 3 Min. | Snake-Arena für alle (à la Slither.io): Futter, Respawn, Bots, Steuerkreuz auf dem Handy |
 | Gumpi | 1–24 | ca. 3 Min. | Ein-Tipp-Arcade (à la Flappy Bird): Murmeli durch Slalomstangen, Geister der anderen, unbegrenzt Versuche |
 | Turmli | 1–24 | ca. 3 Min. | Stapeln (à la Stack): Perfekt-Kombos, Live-Skyline aller Türme, unbegrenzt Versuche |
 | Zack! | 1–24 | ca. 3 Min. | Reaktionsduell: grün, Murmeli oder Zahl – mit Finten; Millisekunden-Bestzeit |
@@ -59,9 +59,9 @@ games/
   sound.ts       Musik und Effekte (Web Audio), eigene Dateien
   ui-kit.tsx     Avatar für Kern und Spiele
   sounds/        eigene Audiodateien des Kerns (optional)
-  chritzli/           server.ts · client.tsx · words.ts · Tests
+  chribble/           server.ts · client.tsx · words.ts · Tests
   fondue/             server.ts · client.tsx · Tests (Echtzeit)
-  quizli/             server.ts · client.tsx · questions.ts · Tests
+  quizle/             server.ts · client.tsx · questions.ts · Tests
   stadt-land-fluss/   server.ts · client.tsx · content.ts · slf.css · Tests
   werwolf/            server.ts · roles.ts · client.tsx · werwolf.css · Tests
 scripts/         Bots für Tests und Lasttests
@@ -77,7 +77,7 @@ scripts/         Bots für Tests und Lasttests
 4. In `games/index.ts` und `games/client.ts` eintragen.
 5. Tests mit `games/test-utils.ts` schreiben (`harness()` spult Timer von Hand vor).
 
-Echtzeit-Spiele (Bewegung, Zeichnen) setzen zusätzlich `tickMs`, `onTick`, `onInput` und `frame`: Eingaben kommen über `input(...)` mit eigenem Rate-Limit, und `frame()` liefert pro Takt nur das Nötige an jeden Browser, ohne die ganze Raumansicht neu zu senden. Beispiele: `games/fondue`, `games/schlaengli` und `games/chritzli`. `frame()` wird pro Browser aufgerufen – was «nur einmal pro Takt» gelten soll, setzt `onTick` (siehe `sendNow` in `games/gumpi`).
+Echtzeit-Spiele (Bewegung, Zeichnen) setzen zusätzlich `tickMs`, `onTick`, `onInput` und `frame`: Eingaben kommen über `input(...)` mit eigenem Rate-Limit, und `frame()` liefert pro Takt nur das Nötige an jeden Browser, ohne die ganze Raumansicht neu zu senden. Beispiele: `games/fondue`, `games/schlaengle` und `games/chribble`. `frame()` wird pro Browser aufgerufen – was «nur einmal pro Takt» gelten soll, setzt `onTick` (siehe `sendNow` in `games/gumpi`).
 
 Entfernen: Eintrag löschen oder `meta.enabled = false`. Timer, Abstimmungen, Chat-Kanäle und das Abend-Scoreboard stellt der Kern – ein Spiel meldet nur Rohpunkte, der Kern rechnet sie nach Rang in Abendpunkte um (Platz 1 = 10).
 
