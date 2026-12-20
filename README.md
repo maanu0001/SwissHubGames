@@ -165,3 +165,7 @@ Für den öffentlichen Betrieb fehlen noch Impressum und Datenschutzerklärung a
 - Melde-Knopf an die SwissHub-Moderation (Discord-Webhook)
 - Streaming-Modus für den Host
 - Weitere Spiele und Werwolf-Rollen (Jäger, Amor, Beschützer)
+
+## Lizenzen von Fremdmaterial
+
+- Schachfiguren «Cburnett» von Wikimedia Commons (User:Cburnett), BSD-Lizenz – siehe `games/schach/pieces.ts`.
