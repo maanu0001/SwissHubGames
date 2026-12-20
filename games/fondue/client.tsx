@@ -30,6 +30,8 @@ interface Frame {
   f: number;
   /** Pro Teil: Besitzer, Teil-ID, x, y, Masse */
   c: number[];
+  /** Ausgespuckter Käse: ID, x, y, Besitzer */
+  g?: number[];
   p: number[];
   me: { alive: boolean; respawnAt: number; mass: number; parts: number; canSplit: boolean } | null;
 }
@@ -81,7 +83,7 @@ function cheesePath(g: CanvasRenderingContext2D, x: number, y: number, r: number
   g.closePath();
 }
 
-function Arena({ view, frames, input, action, playing }: { view: FondueView; frames: GameViewProps['frames']; input: (i: unknown) => void; action: (a: unknown) => void; playing: boolean }) {
+function Arena({ view, frames, input, action, playing, feedRef }: { view: FondueView; frames: GameViewProps['frames']; input: (i: unknown) => void; action: (a: unknown) => void; playing: boolean; feedRef: { current: (() => void) | null } }) {
   const canvas = useRef<HTMLCanvasElement>(null);
   const wrap = useRef<HTMLDivElement>(null);
   const viewRef = useRef(view);
@@ -99,6 +101,7 @@ function Arena({ view, frames, input, action, playing }: { view: FondueView; fra
     const g = cv.getContext('2d')!;
     let frame: Frame | null = frames.get() as Frame | null;
     const shown = new Map<number, Shown>();
+    const globShown = new Map<number, { x: number; y: number; seen: number }>();
     const cam = { x: viewRef.current.size / 2, y: viewRef.current.size / 2, w: 1400 };
     let raf = 0;
     let last = performance.now();
@@ -284,6 +287,36 @@ function Arena({ view, frames, input, action, playing }: { view: FondueView; fra
         }
       }
 
+      // Ausgespuckter Käse (W): kleine, glänzende Tropfen
+      if (frame?.g) {
+        const gl = frame.g;
+        for (let i = 0; i < gl.length; i += 4) {
+          const info = v.blobs[gl[i + 3]];
+          const id = gl[i];
+          let gs = globShown.get(id);
+          if (!gs) globShown.set(id, (gs = { x: gl[i + 1], y: gl[i + 2], seen: now }));
+          gs.x += (gl[i + 1] - gs.x) * k;
+          gs.y += (gl[i + 2] - gs.y) * k;
+          gs.seen = now;
+          const x = toX(gs.x);
+          const y = toY(gs.y);
+          const r = radius(12) * scale;
+          if (x < -r || y < -r || x > W + r || y > H + r) continue;
+          const col = info?.color ?? '#f6bd60';
+          cheesePath(g, x, y, r, t * 1.6, id, 0, 0);
+          g.fillStyle = col;
+          g.fill();
+          g.lineWidth = Math.max(1.5, r * 0.12);
+          g.strokeStyle = shade(col, -0.3);
+          g.stroke();
+          g.fillStyle = 'rgba(255,255,255,0.35)';
+          g.beginPath();
+          g.ellipse(x - r * 0.3, y - r * 0.35, r * 0.3, r * 0.15, -0.5, 0, Math.PI * 2);
+          g.fill();
+        }
+        for (const [id, gs] of globShown) if (now - gs.seen > 500) globShown.delete(id);
+      }
+
       const cells = [...shown.values()].sort((a, b) => a.m - b.m);
 
       // Käsefäden zwischen Teilen desselben Spielers
@@ -467,7 +500,23 @@ function Arena({ view, frames, input, action, playing }: { view: FondueView; fra
       sent = aim;
       send.current({ t: 'aim', x: Math.round(aim.x * 100) / 100, y: Math.round(aim.y * 100) / 100 });
     }, 60);
+    let lastFeed = 0;
+    const feed = () => {
+      // Gedrückt halten füttert laufend – aber nicht schneller, als der Server Aktionen annimmt.
+      const t = performance.now();
+      if (t - lastFeed < 150) return;
+      lastFeed = t;
+      recompute();
+      act.current({ type: 'feed', x: Math.round(aim.x * 100) / 100, y: Math.round(aim.y * 100) / 100 });
+      sfx('feed', ID);
+    };
+    feedRef.current = feed;
     const key = (e: KeyboardEvent) => {
+      if (e.code === 'KeyW' && !(e.target instanceof HTMLInputElement) && !(e.target instanceof HTMLTextAreaElement)) {
+        e.preventDefault();
+        feed();
+        return;
+      }
       if (e.code === 'Space' && !(e.target instanceof HTMLInputElement) && !(e.target instanceof HTMLTextAreaElement)) {
         e.preventDefault();
         if (e.repeat) return;
@@ -513,6 +562,7 @@ function useLatestFrame(frames: GameViewProps['frames']) {
 
 function View({ view, frames, input, send, room }: GameViewProps<FondueView>) {
   const f = useLatestFrame(frames);
+  const feedRef = useRef<(() => void) | null>(null);
   const isPlayer = view.meIndex >= 0;
   const playing = isPlayer && view.phase === 'playing' && room.phase === 'playing';
   const masses = new Map<number, number>();
@@ -536,7 +586,7 @@ function View({ view, frames, input, send, room }: GameViewProps<FondueView>) {
   return (
     <div className="fd">
       <div className="fd-stage">
-        <Arena view={view} frames={frames} input={input} action={send} playing={playing} />
+        <Arena view={view} frames={frames} input={input} action={send} playing={playing} feedRef={feedRef} />
 
         <div className="fd-hud fd-board" aria-label="Rangliste">
           <p className="meta">Jetzt am grössten</p>
@@ -583,12 +633,26 @@ function View({ view, frames, input, send, room }: GameViewProps<FondueView>) {
             <small>Leertaste</small>
           </button>
         )}
+        {playing && (
+          <button
+            type="button"
+            className={`fd-boost fd-feed-btn${mine?.alive && mine.mass >= 32 ? ' ready' : ''}`}
+            onPointerDown={(e) => {
+              e.preventDefault();
+              feedRef.current?.();
+            }}
+            aria-label="Füttern"
+          >
+            Füttern
+            <small>W</small>
+          </button>
+        )}
 
         {view.phase === 'countdown' && (
           <div className="fd-overlay">
             <p className="meta-brand">Gleich geht's los</p>
             <h2>Friss Brot. Werde gross.</h2>
-            <p className="muted">Maus oder Finger zeigen die Richtung · Leertaste teilt deinen Käse</p>
+            <p className="muted">Maus oder Finger zeigen die Richtung · Leertaste teilt · W füttert</p>
           </div>
         )}
         {isPlayer && mine && !mine.alive && view.phase === 'playing' && (
@@ -659,6 +723,7 @@ const module: GameClientModule = {
     'Ab einem Viertel grösser schluckst du andere Käse – und umgekehrt.',
     'Leertaste oder «Teilen»: Dein Käse teilt sich, die Hälfte schiesst nach vorn. Bis zu 16 Teile.',
     'Nach ein paar Sekunden fliessen deine Teile wieder zusammen.',
+    'W oder «Füttern»: Du spuckst ein Stück Käse aus – zum Füttern von Freunden oder als Köder.',
     'Es zählt die grösste Masse, die du im Spiel erreicht hast.',
   ],
   music: {
@@ -667,6 +732,7 @@ const module: GameClientModule = {
   sfx: {
     eat: { wave: 'sine', notes: [14], dur: 0.05, gain: 0.08, slide: 1.5 },
     thud: { wave: 'triangle', notes: [-5, 2], step: 0.05, dur: 0.18, gain: 0.3 },
+    feed: { wave: 'sine', notes: [5], dur: 0.05, gain: 0.07, slide: 0.6 },
     merge: { wave: 'sine', notes: [0, 7], step: 0.06, dur: 0.16, gain: 0.12, slide: 0.7 },
   },
 };

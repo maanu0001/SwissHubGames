@@ -59,3 +59,8 @@
 @keyframes fd-flee { to { transform: translate(14px, -10px); } }
 .fd-feed p { animation: fd-feed-in 0.35s var(--ease) both; }
 @keyframes fd-feed-in { from { opacity: 0; transform: translateX(-10px); } }
+
+/* Teilen und Füttern nebeneinander */
+.fd-boost { left: calc(50% - 4.2rem); }
+.fd-feed-btn { left: calc(50% + 4.2rem); }
+.fd-feed-btn.ready { background: #b7791f; border-color: #f6bd60; box-shadow: 0 0 24px -4px #f6bd60; }
