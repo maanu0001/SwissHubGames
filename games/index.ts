@@ -19,10 +19,12 @@ import tippRennen from './tipp-rennen/server.ts';
 import turmli from './turmli/server.ts';
 import spion from './spion/server.ts';
 import schiffli from './schiffli/server.ts';
+import schach from './schach/server.ts';
 
 export const GAMES: GameModule[] = [
   spion,
   schiffli,
+  schach,
   chribble,
   fondue,
   schlaengle,
