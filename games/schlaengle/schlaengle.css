@@ -1,4 +1,4 @@
-/* Schlängli.io – Neon-Arena */
+/* Schlängle – Neon-Arena */
 .sl { display: grid; gap: 0.8rem; }
 .sl-stage {
   position: relative; overflow: hidden; border-radius: var(--r-panel);
@@ -26,20 +26,10 @@
 }
 .sl-overlay h2 { margin: 0; font-size: clamp(2rem, 7vw, 3.6rem); font-weight: 900; letter-spacing: -0.04em; color: #d9f99d; text-shadow: 0 0 30px rgb(163 230 53 / 0.6); animation: sl-pop 400ms cubic-bezier(0.2, 1.5, 0.4, 1) both; }
 .sl-overlay.bad h2 { color: #ffb4b6; text-shadow: 0 0 30px rgb(255 80 90 / 0.6); }
-.sl-bottom { display: flex; align-items: center; justify-content: space-between; gap: 1rem; flex-wrap: wrap; }
-.sl-me { display: flex; align-items: center; gap: 0.6rem; font-size: 15px; }
-.sl-pad { display: none; grid-template: 'a u b' 3rem 'l c r' 3rem 'd w e' 3rem / 3rem 3rem 3rem; gap: 0.25rem; }
-.sl-pad button { border: 0; border-radius: 12px; background: var(--raised); color: var(--text, #fff); font-size: 1.1rem; touch-action: manipulation; }
-.sl-pad button:active { background: #a3e635; color: #0b0d12; }
-.sl-pad .up { grid-area: u; } .sl-pad .down { grid-area: w; } .sl-pad .left { grid-area: l; } .sl-pad .right { grid-area: r; }
-@media (pointer: coarse) { .sl-pad { display: grid; } }
 @media (max-width: 640px) {
   .sl-board { position: static; margin: 0.5rem; backdrop-filter: none; }
   .sl-board ol { grid-template-columns: 1fr 1fr; column-gap: 1rem; }
   .sl-feed { bottom: auto; top: 0.5rem; }
-  .sl-pad { grid-template: 'a u b' 3.2rem 'l d r' 3.2rem / 3.6rem 3.6rem 3.6rem; margin: 0 auto; }
-  .sl-pad .down { grid-area: d; }
-  .sl-bottom { justify-content: center; }
 }
 
 .sl-cover { position: absolute; inset: 0; }
@@ -50,3 +40,31 @@
 @keyframes sl-pop { from { opacity: 0; transform: scale(0.6); } }
 @keyframes sl-slither { 0%, 100% { stroke-dashoffset: 0; } 50% { stroke-dashoffset: 60; } }
 @media (prefers-reduced-motion: reduce) { .sl-cover-snake, .sl-feed p, .sl-overlay h2 { animation: none; } }
+
+/* Schlängle 2: Länge, Schub-Knopf, Endstand */
+.sl-arena { aspect-ratio: 16 / 10; max-height: 72vh; touch-action: none; }
+@media (max-width: 640px) { .sl-arena { aspect-ratio: 3 / 4; max-height: 68vh; } }
+.sl-canvas { cursor: crosshair; }
+.sl-len { left: 0.7rem; bottom: 0.7rem; display: grid; }
+.sl-len strong { font-size: 1.6rem; line-height: 1.1; color: #d9f99d; }
+.sl-feed { bottom: auto; top: 0.7rem; }
+.sl-boost {
+  position: absolute; left: 50%; bottom: 0.7rem; transform: translateX(-50%);
+  padding: 0.6rem 1.6rem; border-radius: 99px; border: 1px solid rgb(255 255 255 / 0.15);
+  background: rgb(7 8 12 / 0.7); color: var(--ink-subtle); font-weight: 800; cursor: pointer;
+  touch-action: none; user-select: none; -webkit-user-select: none;
+}
+.sl-boost.ready { background: #4d7c0f; color: #fff; border-color: #a3e635; box-shadow: 0 0 24px -4px #a3e635; }
+.sl-boost:active { transform: translateX(-50%) scale(0.96); }
+@media (hover: hover) and (pointer: fine) { .sl-boost { display: none; } }
+.sl-final { display: flex; flex-wrap: wrap; gap: 0.4rem; }
+.sl-cover-dot { animation: sl-dot 1.6s ease-in-out infinite alternate; }
+@keyframes sl-dot { to { opacity: 0.35; } }
+@media (prefers-reduced-motion: reduce) { .sl-cover-dot { animation: none; } }
+@media (max-width: 640px) {
+  .sl-board { position: absolute; margin: 0; top: 0.5rem; right: 0.5rem; min-width: 0; max-width: 48%; }
+  .sl-board ol { grid-template-columns: 1fr; }
+  .sl-board li:nth-child(n + 4) { display: none; }
+  .sl-feed { top: 0.5rem; max-width: 48%; }
+  .sl-len strong { font-size: 1.2rem; }
+}

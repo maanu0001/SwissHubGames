@@ -2,7 +2,7 @@ import { useEffect, useRef } from 'react';
 import type { GameClientModule, GameViewProps } from '../client-sdk.ts';
 import { sfx } from '../sound.ts';
 import { Avatar } from '../ui-kit.tsx';
-import './quizli.css';
+import './quizle.css';
 
 interface QzPlayer {
   id: string;
@@ -29,7 +29,7 @@ interface QzView {
   players: QzPlayer[];
 }
 
-const ID = 'quizli';
+const ID = 'quizle';
 const CATS: Record<string, string> = { schweiz: 'Schweiz', gaming: 'Gaming', allgemein: 'Allgemeinwissen', essen: 'Essen & Trinken' };
 
 /** Vier Formen, damit man die Antworten auch ohne Farben unterscheidet. */

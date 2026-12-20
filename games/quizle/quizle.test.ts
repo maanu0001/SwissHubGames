@@ -1,9 +1,9 @@
 import { describe, expect, it } from 'vitest';
 import { harness } from '../test-utils.ts';
-import quizli, { pointsFor } from './server.ts';
+import quizle, { pointsFor } from './server.ts';
 import { QUESTIONS } from './questions.ts';
 
-describe('Quizli', () => {
+describe('Quizle', () => {
   it('hat saubere Fragen', () => {
     for (const q of QUESTIONS) {
       expect(new Set(q.a).size).toBe(4);
@@ -18,7 +18,7 @@ describe('Quizli', () => {
   });
 
   it('verrät die richtige Antwort erst nach der Frage', () => {
-    const h = harness(quizli, 3, { category: 'schweiz', count: 5, seconds: 10 });
+    const h = harness(quizle, 3, { category: 'schweiz', count: 5, seconds: 10 });
     h.tick(); // Intro
     expect(h.state.phase).toBe('question');
     const v = h.view('p1');
@@ -37,9 +37,9 @@ describe('Quizli', () => {
   });
 
   it('läuft bis zum Ende', () => {
-    const h = harness(quizli, 2, { category: 'mixed', count: 5, seconds: 10 });
+    const h = harness(quizle, 2, { category: 'mixed', count: 5, seconds: 10 });
     let guard = 0;
-    while (!quizli.isOver(h.state) && guard++ < 50) h.tick();
+    while (!quizle.isOver(h.state) && guard++ < 50) h.tick();
     expect(h.state.phase).toBe('over');
     expect(h.state.index).toBe(4);
   });

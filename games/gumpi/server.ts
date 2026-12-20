@@ -39,7 +39,7 @@ export const gumpi: GameModule<GumpiState> = {
     maxPlayers: 24,
     durationMin: 3,
     version: '1.0.0',
-    enabled: true,
+    enabled: false,
     accent: '#60a5fa',
     tags: ['Arcade', 'Geschick', 'Solo'],
   },

@@ -1,5 +1,5 @@
 /**
- * Begriffe für Chritzli. Gut zeichenbar, auf Deutsch, mit Schweizer Einschlag.
+ * Begriffe für Chribble. Gut zeichenbar, auf Deutsch, mit Schweizer Einschlag.
  * Eigene Listen: hier ergänzen oder im Spiel eigene Wörter eintragen.
  */
 export const WORDS_EASY = [

@@ -1,7 +1,7 @@
 /** Ein Bot, der echte Partien mitspielt (für Tests und Lasttests). */
 import { io, type Socket } from 'socket.io-client';
 import type { ClientToServer, RoomView, ServerToClient } from '../packages/shared/src/protocol.ts';
-import { ALL_WORDS } from '../games/chritzli/words.ts';
+import { ALL_WORDS } from '../games/chribble/words.ts';
 
 /** Passende Begriffe zur Maske «_ _ _ e _». */
 function candidates(mask: string) {
@@ -75,7 +75,7 @@ export class Bot {
       return;
     }
     const v = s.game.view as any;
-    if (s.game.id === 'chritzli') {
+    if (s.game.id === 'chribble') {
       if (v.phase === 'choosing' && v.options) this.once(`cz:${v.turn}:choose`, () => this.send({ type: 'choose', index: Math.floor(Math.random() * 3) }));
       if (v.phase === 'drawing' && v.isDrawer) {
         // Kringel zeichnen
@@ -101,7 +101,7 @@ export class Bot {
       if (v.phase === 'playing') {
         this.every('fd', 400, () => {
           this.input({ t: 'aim', x: Math.random() * 2 - 1, y: Math.random() * 2 - 1 });
-          if (Math.random() < 0.1) this.input({ t: 'boost' });
+          if (Math.random() < 0.1) this.send({ type: 'split' });
         });
       }
       return;
@@ -145,11 +145,11 @@ export class Bot {
       } else this.stopLoop();
       return;
     }
-    if (s.game.id === 'schlaengli') {
-      if (v.phase === 'play') this.every('sl', 450, () => this.input({ t: 'dir', d: Math.floor(Math.random() * 4) }));
+    if (s.game.id === 'schlaengle') {
+      if (v.phase === 'play') this.every('sl', 450, () => this.input({ t: 'aim', a: Math.random() * Math.PI * 2 }));
       return;
     }
-    if (s.game.id === 'quizli') {
+    if (s.game.id === 'quizle') {
       if (v.phase === 'question' && v.myChoice === null) this.once(`qz:${v.index}`, () => setTimeout(() => this.send({ type: 'answer', choice: Math.floor(Math.random() * 4) }), Math.random() * 2500));
       return;
     }
@@ -169,6 +169,23 @@ export class Bot {
         });
       }
       if (v.phase === 'roundEnd' && !this.passive) this.once(key, () => this.send({ type: 'ready' }));
+    }
+    if (s.game.id === 'spion') {
+      const key = `${v.round}:${v.phase}:${v.clues?.length ?? 0}`;
+      if (v.phase === 'reveal' && v.me && !v.me.ready) this.once(key, () => this.send({ type: 'ready' }));
+      if (v.phase === 'clue' && v.turn === this.id) {
+        const pool = v.me?.word ? ['passt', 'kenn ich', 'typisch', 'gross', 'Schweiz', 'lecker', 'laut', 'alt'] : ['hmm', 'bekannt', 'eher gross', 'sicher', 'vielleicht'];
+        this.once(key, () => setTimeout(() => this.send({ type: 'clue', text: pool[Math.floor(Math.random() * pool.length)] }), 600 + Math.random() * 1500));
+      }
+      if (v.phase === 'vote' && !v.me?.vote && !this.passive) {
+        this.once(key, () => {
+          const others = v.players.filter((p: any) => p.id !== this.id);
+          const pick = others[Math.floor(Math.random() * others.length)];
+          if (pick) setTimeout(() => this.send({ type: 'vote', target: pick.id }), 800 + Math.random() * 2000);
+        });
+      }
+      if (v.phase === 'guess' && v.options) this.once(key, () => this.send({ type: 'guess', word: v.options[Math.floor(Math.random() * v.options.length)] }));
+      return;
     }
     if (s.game.id === 'werwolf') {
       const me = v.me;

@@ -4,7 +4,16 @@ services:
     restart: unless-stopped
     ports:
       - "3001:3001"
+    # Geheimnisse (Discord, SESSION_SECRET) stehen in .env – siehe .env.example
+    env_file: .env
     environment:
       PORT: 3001
-      # Hinter Caddy/Nginx auf 1 setzen, damit Rate-Limits die echte IP sehen.
+      # Hinter Caddy/Nginx auf 1 setzen, damit Rate-Limits und Sperren die echte IP sehen.
       TRUST_PROXY: "1"
+      DATA_DIR: /app/data
+    volumes:
+      # Adminbereich-Einstellungen, IP-Sperren und Statistik überleben Updates.
+      - swisshub-games-data:/app/data
+
+volumes:
+  swisshub-games-data:

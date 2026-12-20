@@ -40,7 +40,7 @@ export const turmli: GameModule<TurmliState> = {
     maxPlayers: 24,
     durationMin: 3,
     version: '1.0.0',
-    enabled: true,
+    enabled: false,
     accent: '#f472b6',
     tags: ['Arcade', 'Geschick', 'Solo'],
   },

@@ -28,19 +28,25 @@ interface FondueView {
 interface Frame {
   t: number;
   f: number;
-  b: number[];
+  /** Pro Teil: Besitzer, Teil-ID, x, y, Masse */
+  c: number[];
   p: number[];
-  me: { alive: boolean; respawnAt: number; boostReady: number; mass: number } | null;
+  me: { alive: boolean; respawnAt: number; mass: number; parts: number; canSplit: boolean } | null;
 }
 
 const ID = 'fondue';
 
 interface Shown {
+  owner: number;
   x: number;
   y: number;
   m: number;
-  boost: number;
   seen: number;
+  /** Zufällige Phase fürs Wabbeln, damit nicht alle gleich schwappen. */
+  seed: number;
+  /** Letzte Bewegung, für die Verformung in Fahrtrichtung. */
+  vx: number;
+  vy: number;
 }
 
 function shade(hex: string, amount: number) {
@@ -49,14 +55,43 @@ function shade(hex: string, amount: number) {
   return `rgb(${f((n >> 16) & 255)}, ${f((n >> 8) & 255)}, ${f(n & 255)})`;
 }
 
-function Arena({ view, frames, input, playing }: { view: FondueView; frames: GameViewProps['frames']; input: (i: unknown) => void; playing: boolean }) {
+/**
+ * Zeichnet einen Klecks flüssigen Käse: weicher, wabbelnder Rand, leicht in
+ * Fahrtrichtung gezogen, unten ein paar Tropfen.
+ */
+function cheesePath(g: CanvasRenderingContext2D, x: number, y: number, r: number, t: number, seed: number, vx: number, vy: number) {
+  const n = Math.max(18, Math.min(64, Math.round(r * 0.9)));
+  const sp = Math.hypot(vx, vy);
+  const stretch = Math.min(0.12, sp / 4000);
+  const ang = Math.atan2(vy, vx);
+  g.beginPath();
+  for (let i = 0; i <= n; i++) {
+    const a = (i / n) * Math.PI * 2;
+    const wob =
+      0.035 * Math.sin(a * 3 + t * 2.1 + seed) +
+      0.025 * Math.sin(a * 5 - t * 2.9 + seed * 1.7) +
+      0.015 * Math.sin(a * 8 + t * 4.3 + seed * 0.6);
+    const dir = Math.cos(a - ang);
+    const rr = r * (1 + wob + stretch * dir * Math.abs(dir));
+    const px = x + Math.cos(a) * rr;
+    const py = y + Math.sin(a) * rr;
+    if (i === 0) g.moveTo(px, py);
+    else g.lineTo(px, py);
+  }
+  g.closePath();
+}
+
+function Arena({ view, frames, input, action, playing }: { view: FondueView; frames: GameViewProps['frames']; input: (i: unknown) => void; action: (a: unknown) => void; playing: boolean }) {
   const canvas = useRef<HTMLCanvasElement>(null);
   const wrap = useRef<HTMLDivElement>(null);
   const viewRef = useRef(view);
   viewRef.current = view;
   const send = useRef(input);
   send.current = input;
-  /** Wo der eigene Käse auf dem Bildschirm liegt (Anteil von Breite/Höhe). */
+  // Teilen geht als Aktion: Eingaben sind «volatile» und dürfen verloren gehen, ein Tastendruck nicht.
+  const act = useRef(action);
+  act.current = action;
+  /** Wo die Mitte des eigenen Käses auf dem Bildschirm liegt (Anteil von Breite/Höhe). */
   const mePos = useRef({ x: 0.5, y: 0.5 });
 
   useEffect(() => {
@@ -68,15 +103,18 @@ function Arena({ view, frames, input, playing }: { view: FondueView; frames: Gam
     let raf = 0;
     let last = performance.now();
     let prevMass = 0;
+    let prevParts = 1;
 
     const unsub = frames.subscribe((f: Frame) => {
-      if (!f || !Array.isArray(f.b)) return;
-      // Töne: Wachsen und Geschlucktwerden
+      if (!f || !Array.isArray(f.c)) return;
+      // Töne: Wachsen, Teilen und Geschlucktwerden
       if (f.me) {
         if (f.me.alive && prevMass && f.me.mass > prevMass + 8) sfx('thud', ID);
         else if (f.me.alive && f.me.mass > prevMass && prevMass) sfx('eat', ID);
         if (!f.me.alive && frame?.me?.alive) sfx('fail', ID);
+        if (f.me.alive && f.me.parts < prevParts) sfx('merge', ID);
         prevMass = f.me.alive ? f.me.mass : 0;
+        prevParts = f.me.parts;
       }
       frame = f;
     });
@@ -95,6 +133,7 @@ function Arena({ view, frames, input, playing }: { view: FondueView; frames: Gam
       raf = requestAnimationFrame(draw);
       const dt = Math.min(0.1, (now - last) / 1000);
       last = now;
+      const t = now / 1000;
       const v = viewRef.current;
       const W = cv.width;
       const H = cv.height;
@@ -103,29 +142,62 @@ function Arena({ view, frames, input, playing }: { view: FondueView; frames: Gam
       // Positionen weich nachführen
       const live = new Set<number>();
       if (frame) {
-        const b = frame.b;
-        for (let i = 0; i < b.length; i += 5) {
-          const idx = b[i];
-          live.add(idx);
-          const s = shown.get(idx);
-          if (!s || Math.hypot(s.x - b[i + 1], s.y - b[i + 2]) > 600) shown.set(idx, { x: b[i + 1], y: b[i + 2], m: b[i + 3], boost: b[i + 4], seen: now });
-          else {
-            s.x += (b[i + 1] - s.x) * k;
-            s.y += (b[i + 2] - s.y) * k;
-            s.m += (b[i + 3] - s.m) * k;
-            s.boost = b[i + 4];
+        const c = frame.c;
+        for (let i = 0; i < c.length; i += 5) {
+          const id = c[i + 1];
+          live.add(id);
+          const s = shown.get(id);
+          if (!s) {
+            // Neuer Teil (z. B. nach dem Teilen): beim Geschwister starten, damit er herausschiesst.
+            let sx = c[i + 2];
+            let sy = c[i + 3];
+            for (const o of shown.values()) {
+              if (o.owner === c[i] && Math.hypot(o.x - sx, o.y - sy) < radius(o.m) * 3) {
+                sx = o.x;
+                sy = o.y;
+                break;
+              }
+            }
+            shown.set(id, { owner: c[i], x: sx, y: sy, m: c[i + 4], seen: now, seed: (id * 2.39) % 6.28, vx: 0, vy: 0 });
+          } else if (Math.hypot(s.x - c[i + 2], s.y - c[i + 3]) > 900) {
+            Object.assign(s, { x: c[i + 2], y: c[i + 3], m: c[i + 4], vx: 0, vy: 0, seen: now });
+          } else {
+            const nx = s.x + (c[i + 2] - s.x) * k;
+            const ny = s.y + (c[i + 3] - s.y) * k;
+            if (dt > 0) {
+              s.vx += ((nx - s.x) / dt - s.vx) * Math.min(1, dt * 8);
+              s.vy += ((ny - s.y) / dt - s.vy) * Math.min(1, dt * 8);
+            }
+            s.x = nx;
+            s.y = ny;
+            s.m += (c[i + 4] - s.m) * k;
             s.seen = now;
           }
         }
       }
-      for (const idx of [...shown.keys()]) if (!live.has(idx)) shown.delete(idx);
+      for (const id of [...shown.keys()]) if (!live.has(id)) shown.delete(id);
 
-      const focus = frame ? shown.get(frame.f) : undefined;
-      if (focus) {
-        cam.x += (focus.x - cam.x) * Math.min(1, k * 1.4);
-        cam.y += (focus.y - cam.y) * Math.min(1, k * 1.4);
-        const target = viewWidth(radius(focus.m)) * (W / H < 1 ? 0.7 : 1);
-        cam.w += (target - cam.w) * Math.min(1, dt * 2);
+      // Kamera: Schwerpunkt aller eigenen (bzw. verfolgten) Teile
+      let fx = 0;
+      let fy = 0;
+      let fm = 0;
+      let spread = 0;
+      if (frame) {
+        for (const s of shown.values()) {
+          if (s.owner !== frame.f) continue;
+          fx += s.x * s.m;
+          fy += s.y * s.m;
+          fm += s.m;
+        }
+        if (fm > 0) {
+          fx /= fm;
+          fy /= fm;
+          for (const s of shown.values()) if (s.owner === frame.f) spread = Math.max(spread, Math.hypot(s.x - fx, s.y - fy) + radius(s.m));
+          cam.x += (fx - cam.x) * Math.min(1, k * 1.4);
+          cam.y += (fy - cam.y) * Math.min(1, k * 1.4);
+          const target = viewWidth(Math.max(radius(fm), spread)) * (W / H < 1 ? 0.7 : 1);
+          cam.w += (target - cam.w) * Math.min(1, dt * 2);
+        }
       }
       // Kamera nicht weiter als nötig über den Rand schieben
       {
@@ -138,6 +210,7 @@ function Arena({ view, frames, input, playing }: { view: FondueView; frames: Gam
       const scale = W / cam.w;
       const toX = (x: number) => (x - cam.x) * scale + W / 2;
       const toY = (y: number) => (y - cam.y) * scale + H / 2;
+      if (fm > 0 && frame && frame.f === v.meIndex) mePos.current = { x: toX(fx) / W, y: toY(fy) / H };
 
       // Hintergrund: ausserhalb dunkel, das Caquelon warm
       g.fillStyle = '#07080c';
@@ -211,66 +284,130 @@ function Arena({ view, frames, input, playing }: { view: FondueView; frames: Gam
         }
       }
 
-      // Käsekugeln, kleine zuerst
-      const order = [...shown.entries()].sort((a, b) => a[1].m - b[1].m);
-      for (const [idx, s] of order) {
-        const info = v.blobs[idx];
+      const cells = [...shown.values()].sort((a, b) => a.m - b.m);
+
+      // Käsefäden zwischen Teilen desselben Spielers
+      for (let i = 0; i < cells.length; i++) {
+        for (let j = i + 1; j < cells.length; j++) {
+          const a = cells[i];
+          const b = cells[j];
+          if (a.owner !== b.owner) continue;
+          const ra = radius(a.m);
+          const rb = radius(b.m);
+          const d = Math.hypot(a.x - b.x, a.y - b.y);
+          const gap = d - ra - rb;
+          if (gap > 140) continue;
+          const info = v.blobs[a.owner];
+          if (!info) continue;
+          const alpha = Math.max(0, 0.55 * (1 - gap / 140));
+          g.strokeStyle = shade(info.color, -0.05).replace('rgb', 'rgba').replace(')', `, ${alpha})`);
+          g.lineCap = 'round';
+          const sag = Math.sin(t * 3 + a.seed) * 6 * scale;
+          const mx = (toX(a.x) + toX(b.x)) / 2;
+          const my = (toY(a.y) + toY(b.y)) / 2 + 10 * scale + sag;
+          for (const w of [0.35, 0.18]) {
+            g.lineWidth = Math.max(1, Math.min(ra, rb) * w * scale);
+            g.beginPath();
+            g.moveTo(toX(a.x), toY(a.y));
+            g.quadraticCurveTo(mx, my, toX(b.x), toY(b.y));
+            g.stroke();
+          }
+        }
+      }
+
+      // Käse, kleine zuerst
+      const placed = new Set<number>();
+      for (const s of cells) {
+        const info = v.blobs[s.owner];
         if (!info) continue;
         const x = toX(s.x);
         const y = toY(s.y);
         const r = radius(s.m) * scale;
         if (x + r < 0 || y + r < 0 || x - r > W || y - r > H) continue;
-        if (s.boost) {
-          g.fillStyle = 'rgba(255, 220, 150, 0.18)';
-          g.beginPath();
-          g.arc(x, y, r * 1.35, 0, Math.PI * 2);
-          g.fill();
-        }
-        const body = g.createRadialGradient(x - r * 0.35, y - r * 0.4, r * 0.1, x, y, r);
-        body.addColorStop(0, shade(info.color, 0.45));
-        body.addColorStop(1, info.color);
-        g.fillStyle = body;
+
+        // Schatten und Tropfen
+        g.fillStyle = 'rgba(0, 0, 0, 0.28)';
         g.beginPath();
-        g.arc(x, y, r, 0, Math.PI * 2);
+        g.ellipse(x, y + r * 0.12, r * 1.02, r * 0.98, 0, 0, Math.PI * 2);
         g.fill();
-        g.lineWidth = Math.max(2, r * 0.08);
-        g.strokeStyle = shade(info.color, -0.35);
-        g.stroke();
-        // Käselöcher
-        g.fillStyle = 'rgba(0, 0, 0, 0.12)';
-        for (const [hx, hy, hr] of [[0.45, -0.3, 0.13], [-0.5, 0.35, 0.1], [0.3, 0.55, 0.08]]) {
+        const dark = shade(info.color, -0.3);
+        g.fillStyle = dark;
+        for (let d = 0; d < 3; d++) {
+          const a = Math.PI * (0.3 + d * 0.2) + Math.sin(s.seed + d) * 0.12;
+          const len = r * (0.18 + 0.1 * (0.5 + 0.5 * Math.sin(t * 1.3 + s.seed * 3 + d * 2)));
+          const bx = x + Math.cos(a) * r * 0.92;
+          const by = y + Math.sin(a) * r * 0.92;
+          const w = r * 0.09;
           g.beginPath();
-          g.arc(x + hx * r, y + hy * r, hr * r, 0, Math.PI * 2);
+          g.moveTo(bx - w, by);
+          g.quadraticCurveTo(bx - w * 0.6, by + len, bx, by + len + w);
+          g.quadraticCurveTo(bx + w * 0.6, by + len, bx + w, by);
+          g.closePath();
+          g.fill();
+          g.beginPath();
+          g.arc(bx, by + len + w * 0.4, w * 0.75, 0, Math.PI * 2);
           g.fill();
         }
-        const glyph = avatarGlyph(info.avatar);
-        if (glyph && r > 9) {
-          g.font = `${Math.round(r * 0.95)}px "Apple Color Emoji","Segoe UI Emoji","Noto Color Emoji",sans-serif`;
-          g.textAlign = 'center';
-          g.textBaseline = 'middle';
-          // Farbige Emojis übernehmen die Deckkraft von fillStyle – also voll deckend.
-          g.fillStyle = '#fff';
-          g.fillText(glyph, x, y - (r > 34 ? r * 0.12 : 0));
+
+        // Körper: wabbelnder, glänzender Käse
+        cheesePath(g, x, y, r, t, s.seed, s.vx, s.vy);
+        const body = g.createRadialGradient(x - r * 0.35, y - r * 0.45, r * 0.05, x, y, r * 1.05);
+        body.addColorStop(0, shade(info.color, 0.55));
+        body.addColorStop(0.55, info.color);
+        body.addColorStop(1, shade(info.color, -0.18));
+        g.fillStyle = body;
+        g.fill();
+        g.lineWidth = Math.max(2, r * 0.07);
+        g.strokeStyle = dark;
+        g.stroke();
+        // Glanz
+        g.fillStyle = 'rgba(255, 255, 255, 0.28)';
+        g.beginPath();
+        g.ellipse(x - r * 0.35, y - r * 0.48, r * 0.28, r * 0.12, -0.5, 0, Math.PI * 2);
+        g.fill();
+        // Blasen im geschmolzenen Käse
+        g.fillStyle = 'rgba(255, 255, 255, 0.14)';
+        for (let bI = 0; bI < 3; bI++) {
+          const ph = (t * 0.35 + s.seed + bI * 0.33) % 1;
+          const bx = x + Math.sin(s.seed * 5 + bI * 2.1) * r * 0.45;
+          const by = y + r * 0.45 - ph * r * 0.9;
+          g.beginPath();
+          g.arc(bx, by, r * 0.05 * (1 - ph) + 1, 0, Math.PI * 2);
+          g.fill();
         }
-        if (r > 22) {
-          const fs = Math.max(11, Math.min(26, r * 0.32));
-          g.font = `700 ${fs}px Inter, sans-serif`;
-          g.textAlign = 'center';
-          g.textBaseline = 'middle';
-          g.lineWidth = Math.max(2, fs * 0.18);
-          g.strokeStyle = 'rgba(10, 11, 16, 0.75)';
-          const ty = y + (r > 34 ? r * 0.55 : r + fs);
-          g.strokeText(info.name, x, ty);
-          g.fillStyle = '#fff';
-          g.fillText(info.name, x, ty);
+
+        // Avatar und Name nur auf dem grössten Teil jedes Spielers
+        const isLargest = !placed.has(s.owner) && ![...shown.values()].some((o) => o.owner === s.owner && o.m > s.m);
+        if (isLargest) {
+          placed.add(s.owner);
+          const glyph = avatarGlyph(info.avatar);
+          if (glyph && r > 9) {
+            g.font = `${Math.round(r * 0.85)}px "Apple Color Emoji","Segoe UI Emoji","Noto Color Emoji",sans-serif`;
+            g.textAlign = 'center';
+            g.textBaseline = 'middle';
+            // Farbige Emojis übernehmen die Deckkraft von fillStyle – also voll deckend.
+            g.fillStyle = '#fff';
+            g.fillText(glyph, x, y - (r > 34 ? r * 0.12 : 0));
+          }
+          if (r > 22) {
+            const fs = Math.max(11, Math.min(26, r * 0.3));
+            g.font = `700 ${fs}px Inter, sans-serif`;
+            g.textAlign = 'center';
+            g.textBaseline = 'middle';
+            g.lineWidth = Math.max(2, fs * 0.18);
+            g.strokeStyle = 'rgba(10, 11, 16, 0.75)';
+            const ty = y + (r > 34 ? r * 0.55 : r + fs);
+            g.strokeText(info.name, x, ty);
+            g.fillStyle = '#fff';
+            g.fillText(info.name, x, ty);
+          }
         }
-        if (idx === v.meIndex) {
-          mePos.current = { x: x / W, y: y / H };
-          g.strokeStyle = 'rgba(255, 255, 255, 0.85)';
+        if (s.owner === v.meIndex) {
+          g.strokeStyle = 'rgba(255, 255, 255, 0.8)';
           g.lineWidth = Math.max(1.5, 2.5 * Math.min(1, scale * 2));
           g.setLineDash([6, 6]);
           g.beginPath();
-          g.arc(x, y, r + 6, 0, Math.PI * 2);
+          g.arc(x, y, r + 7, 0, Math.PI * 2);
           g.stroke();
           g.setLineDash([]);
         }
@@ -287,10 +424,10 @@ function Arena({ view, frames, input, playing }: { view: FondueView; frames: Gam
       g.roundRect(mx, my, mm, mm, 8);
       g.fill();
       g.stroke();
-      for (const [idx, s] of shown) {
-        const info = v.blobs[idx];
+      for (const s of shown.values()) {
+        const info = v.blobs[s.owner];
         if (!info) continue;
-        g.fillStyle = idx === v.meIndex ? '#fff' : info.color;
+        g.fillStyle = s.owner === v.meIndex ? '#fff' : info.color;
         g.beginPath();
         g.arc(mx + (s.x / v.size) * mm, my + (s.y / v.size) * mm, Math.max(2, (radius(s.m) / v.size) * mm), 0, Math.PI * 2);
         g.fill();
@@ -304,28 +441,40 @@ function Arena({ view, frames, input, playing }: { view: FondueView; frames: Gam
     };
   }, [frames]);
 
-  // Steuern: Richtung vom eigenen Käse zum Zeiger
+  // Steuern: Richtung von der Mitte des eigenen Käses zum Zeiger
   useEffect(() => {
     if (!playing) return;
     const cv = canvas.current!;
     let aim = { x: 0, y: 0 };
     let sent = { x: 9, y: 9 };
-    const update = (e: PointerEvent) => {
+    let pointer: { x: number; y: number } | null = null;
+    const recompute = () => {
+      if (!pointer) return;
       const r = cv.getBoundingClientRect();
-      const dx = e.clientX - (r.left + r.width * mePos.current.x);
-      const dy = e.clientY - (r.top + r.height * mePos.current.y);
+      const dx = pointer.x - (r.left + r.width * mePos.current.x);
+      const dy = pointer.y - (r.top + r.height * mePos.current.y);
       const reach = Math.min(r.width, r.height) * 0.3;
       aim = { x: dx / reach, y: dy / reach };
     };
+    const update = (e: PointerEvent) => {
+      pointer = { x: e.clientX, y: e.clientY };
+      recompute();
+    };
     const id = setInterval(() => {
+      // Der Käse bewegt sich unter dem stillen Zeiger – Richtung laufend neu rechnen.
+      recompute();
       if (Math.abs(aim.x - sent.x) + Math.abs(aim.y - sent.y) < 0.04) return;
       sent = aim;
       send.current({ t: 'aim', x: Math.round(aim.x * 100) / 100, y: Math.round(aim.y * 100) / 100 });
     }, 60);
     const key = (e: KeyboardEvent) => {
-      if (e.code === 'Space' && !(e.target instanceof HTMLInputElement)) {
+      if (e.code === 'Space' && !(e.target instanceof HTMLInputElement) && !(e.target instanceof HTMLTextAreaElement)) {
         e.preventDefault();
-        send.current({ t: 'boost' });
+        if (e.repeat) return;
+        recompute();
+        sent = aim;
+        send.current({ t: 'aim', x: Math.round(aim.x * 100) / 100, y: Math.round(aim.y * 100) / 100 });
+        act.current({ type: 'split', x: Math.round(aim.x * 100) / 100, y: Math.round(aim.y * 100) / 100 });
         sfx('whoosh', ID);
       }
     };
@@ -362,12 +511,12 @@ function useLatestFrame(frames: GameViewProps['frames']) {
   return f;
 }
 
-function View({ view, frames, input, room }: GameViewProps<FondueView>) {
+function View({ view, frames, input, send, room }: GameViewProps<FondueView>) {
   const f = useLatestFrame(frames);
   const isPlayer = view.meIndex >= 0;
   const playing = isPlayer && view.phase === 'playing' && room.phase === 'playing';
   const masses = new Map<number, number>();
-  if (f) for (let i = 0; i < f.b.length; i += 5) masses.set(f.b[i], f.b[i + 3]);
+  if (f) for (let i = 0; i < f.c.length; i += 5) masses.set(f.c[i], (masses.get(f.c[i]) ?? 0) + f.c[i + 4]);
   const board = view.blobs
     .map((b, i) => ({ ...b, now: Math.round(masses.get(i) ?? 0), i }))
     .sort((a, b) => b.now - a.now)
@@ -375,7 +524,7 @@ function View({ view, frames, input, room }: GameViewProps<FondueView>) {
   const mine = f?.me;
   const now = f?.t ?? 0;
   const respawnIn = mine && !mine.alive ? Math.max(0, Math.ceil((mine.respawnAt - now) / 1000)) : 0;
-  const boostReady = mine ? mine.boostReady <= now : false;
+  const canSplit = Boolean(mine?.alive && mine.canSplit);
   const meInfo = view.blobs[view.meIndex];
 
   const lastFeed = useRef(view.feed.at(-1)?.id ?? 0);
@@ -387,7 +536,7 @@ function View({ view, frames, input, room }: GameViewProps<FondueView>) {
   return (
     <div className="fd">
       <div className="fd-stage">
-        <Arena view={view} frames={frames} input={input} playing={playing} />
+        <Arena view={view} frames={frames} input={input} action={send} playing={playing} />
 
         <div className="fd-hud fd-board" aria-label="Rangliste">
           <p className="meta">Jetzt am grössten</p>
@@ -412,22 +561,25 @@ function View({ view, frames, input, room }: GameViewProps<FondueView>) {
           <div className="fd-hud fd-me">
             <span className="meta">Deine Masse</span>
             <strong className="numeric">{mine.alive ? mine.mass : 0}</strong>
-            <span className="meta">Rekord {meInfo?.best ?? 0}</span>
+            <span className="meta">
+              Rekord {meInfo?.best ?? 0}
+              {mine.alive && mine.parts > 1 ? ` · ${mine.parts} Teile` : ''}
+            </span>
           </div>
         )}
 
         {playing && (
           <button
             type="button"
-            className={`fd-boost${boostReady ? ' ready' : ''}`}
+            className={`fd-boost${canSplit ? ' ready' : ''}`}
             onPointerDown={(e) => {
               e.preventDefault();
-              input({ t: 'boost' });
+              send({ type: 'split' });
               sfx('whoosh', ID);
             }}
-            aria-label="Schwung"
+            aria-label="Teilen"
           >
-            Schwung
+            Teilen
             <small>Leertaste</small>
           </button>
         )}
@@ -436,7 +588,7 @@ function View({ view, frames, input, room }: GameViewProps<FondueView>) {
           <div className="fd-overlay">
             <p className="meta-brand">Gleich geht's los</p>
             <h2>Friss Brot. Werde gross.</h2>
-            <p className="muted">Maus oder Finger zeigen die Richtung · Leertaste für Schwung</p>
+            <p className="muted">Maus oder Finger zeigen die Richtung · Leertaste teilt deinen Käse</p>
           </div>
         )}
         {isPlayer && mine && !mine.alive && view.phase === 'playing' && (
@@ -481,9 +633,12 @@ function Cover() {
           </radialGradient>
         </defs>
         <rect width="300" height="160" fill="url(#fdc-bg)" />
-        <circle className="fd-cover-big" cx="150" cy="88" r="52" fill="url(#fdc-a)" stroke="#b9822c" strokeWidth="4" />
-        <circle cx="132" cy="70" r="8" fill="rgb(0 0 0 / 0.12)" />
-        <circle cx="172" cy="104" r="6" fill="rgb(0 0 0 / 0.12)" />
+        <g className="fd-cover-big">
+          <path d="M150 34 C 182 33, 204 58, 203 88 C 204 112, 190 130, 176 136 C 172 150, 166 156, 162 141 C 156 143, 146 143, 140 141 C 136 158, 128 160, 126 139 C 108 132, 96 114, 97 88 C 97 58, 120 35, 150 34 Z" fill="url(#fdc-a)" stroke="#b9822c" strokeWidth="4" />
+          <ellipse cx="128" cy="58" rx="16" ry="7" fill="rgb(255 255 255 / 0.35)" transform="rotate(-25 128 58)" />
+          <circle cx="132" cy="80" r="8" fill="rgb(0 0 0 / 0.12)" />
+          <circle cx="172" cy="104" r="6" fill="rgb(0 0 0 / 0.12)" />
+        </g>
         <circle className="fd-cover-flee" cx="240" cy="48" r="20" fill="url(#fdc-b)" stroke="#a3262a" strokeWidth="3" />
         <circle className="fd-cover-flee b" cx="60" cy="120" r="14" fill="#4ea8ff" stroke="#2b6aa8" strokeWidth="3" />
         {[[40, 40], [90, 30], [220, 120], [260, 100], [200, 30], [30, 80], [100, 140], [250, 145]].map(([x, y], i) => (
@@ -499,10 +654,11 @@ const module: GameClientModule = {
   View,
   Cover,
   howTo: [
-    'Deine Käsekugel folgt der Maus oder deinem Finger.',
+    'Dein flüssiger Käse folgt der Maus oder deinem Finger.',
     'Brotwürfel, Kartoffeln und Cornichons lassen dich wachsen.',
-    'Ab einem Fünftel grösser schluckst du andere Kugeln – und umgekehrt.',
-    'Leertaste oder «Schwung»: kurzer Satz nach vorn, kostet etwas Masse.',
+    'Ab einem Viertel grösser schluckst du andere Käse – und umgekehrt.',
+    'Leertaste oder «Teilen»: Dein Käse teilt sich, die Hälfte schiesst nach vorn. Bis zu 16 Teile.',
+    'Nach ein paar Sekunden fliessen deine Teile wieder zusammen.',
     'Es zählt die grösste Masse, die du im Spiel erreicht hast.',
   ],
   music: {
@@ -511,6 +667,7 @@ const module: GameClientModule = {
   sfx: {
     eat: { wave: 'sine', notes: [14], dur: 0.05, gain: 0.08, slide: 1.5 },
     thud: { wave: 'triangle', notes: [-5, 2], step: 0.05, dur: 0.18, gain: 0.3 },
+    merge: { wave: 'sine', notes: [0, 7], step: 0.06, dur: 0.16, gain: 0.12, slide: 0.7 },
   },
 };
 

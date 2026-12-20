@@ -29,14 +29,14 @@ describe('Raum: Avatare, Verlassen und Wieder beitreten', () => {
     const host = room.addPlayer('Host');
     const lea = room.addPlayer('Lea');
     if (!host.ok || !lea.ok) throw new Error();
-    room.selectGame(host.player.id, 'quizli');
+    room.selectGame(host.player.id, 'quizle');
     expect(room.start(host.player.id).ok).toBe(true);
 
     room.leave(lea.player.id);
     const p = room.players.get(lea.player.id)!;
     expect(p.left).toBe(true);
     expect(room.isParticipant(lea.player.id)).toBe(true);
-    expect(room.peek(lea.player.token)).toMatchObject({ inRunningGame: true, gameName: 'Quizli' });
+    expect(room.peek(lea.player.token)).toMatchObject({ inRunningGame: true, gameName: 'Quizle' });
 
     const back = room.resume(lea.player.token);
     expect(back.ok).toBe(true);
@@ -65,7 +65,7 @@ describe('Raum: Avatare, Verlassen und Wieder beitreten', () => {
     const host = room.addPlayer('Host');
     const lea = room.addPlayer('Lea');
     if (!host.ok || !lea.ok) throw new Error();
-    room.selectGame(host.player.id, 'quizli');
+    room.selectGame(host.player.id, 'quizle');
     room.start(host.player.id);
     room.leave(host.player.id);
     expect(room.hostId).toBe(lea.player.id);

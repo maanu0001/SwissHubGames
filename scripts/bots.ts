@@ -5,7 +5,7 @@
  *   npx tsx scripts/bots.ts                         # 1 Raum, 8 Bots, alle Spiele
  *   npx tsx scripts/bots.ts --rooms 20 --bots 10    # Lasttest
  *   npx tsx scripts/bots.ts --url http://localhost:3001 --game werwolf
- *   npx tsx scripts/bots.ts --bots 4 --game quizli,fondue
+ *   npx tsx scripts/bots.ts --bots 4 --game quizle,fondue
  */
 import { Bot } from './bot.ts';
 
@@ -31,19 +31,20 @@ async function runRoom(n: number) {
   }
   await host.until((s) => s.players.length === BOTS && s.players.every((p) => p.connected));
 
-  const games = (ONLY ? ONLY.split(',') : ['zack', 'tipp-rennen', 'gumpi', 'turmli', 'schlaengli', 'quizli', 'fondue', 'chritzli', 'stadt-land-fluss', 'werwolf']) as string[];
+  const games = (ONLY ? ONLY.split(',') : ['spion', 'zack', 'tipp-rennen', 'schlaengle', 'quizle', 'fondue', 'chribble', 'stadt-land-fluss', 'werwolf']) as string[];
   for (const gameId of games) {
     const t0 = Date.now();
     host.socket.emit('lobby:select', { gameId });
     await host.until((s) => s.selectedGameId === gameId);
     if (gameId === 'stadt-land-fluss') host.socket.emit('lobby:settings', { settings: { rounds: 2, roundSeconds: 30, reviewSeconds: 20 } });
     if (gameId === 'werwolf') host.socket.emit('lobby:settings', { settings: { nightSeconds: 20, daySeconds: 60 } });
-    if (gameId === 'chritzli') host.socket.emit('lobby:settings', { settings: { rounds: 1, drawSeconds: 40 } });
+    if (gameId === 'chribble') host.socket.emit('lobby:settings', { settings: { rounds: 1, drawSeconds: 40 } });
     if (gameId === 'fondue') host.socket.emit('lobby:settings', { settings: { minutes: 1, bots: 3 } });
     if (gameId === 'zack') host.socket.emit('lobby:settings', { settings: { rounds: 5 } });
     if (gameId === 'tipp-rennen') host.socket.emit('lobby:settings', { settings: { rounds: 1, seconds: 30 } });
-    if (gameId === 'gumpi' || gameId === 'turmli' || gameId === 'schlaengli') host.socket.emit('lobby:settings', { settings: { minutes: 1 } });
-    if (gameId === 'quizli') host.socket.emit('lobby:settings', { settings: { count: 5, seconds: 8 } });
+    if (gameId === 'gumpi' || gameId === 'turmli' || gameId === 'schlaengle') host.socket.emit('lobby:settings', { settings: { minutes: 1 } });
+    if (gameId === 'spion') host.socket.emit('lobby:settings', { settings: { rounds: 1, clueSeconds: 10, voteSeconds: 30 } });
+    if (gameId === 'quizle') host.socket.emit('lobby:settings', { settings: { count: 5, seconds: 8 } });
     await new Promise((r) => setTimeout(r, 200));
     await ack((cb) => host.socket.emit('lobby:start', cb));
     const end = await host.until((s) => s.phase === 'results');

@@ -4,7 +4,7 @@ import cz, { isClose } from './server.ts';
 
 const settings = { ...cz.defaultSettings, rounds: 1, drawSeconds: 60 };
 
-describe('Chritzli', () => {
+describe('Chribble', () => {
   it('erkennt knappe Tipps', () => {
     expect(isClose('fondu', 'fondue')).toBe(true);
     expect(isClose('matterhron', 'matterhorn')).toBe(false); // zwei Zeichen vertauscht = 2 Änderungen

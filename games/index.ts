@@ -7,25 +7,27 @@
  * Entfernen: Eintrag löschen oder `meta.enabled = false` setzen.
  */
 import type { GameModule } from '../packages/shared/src/game-sdk.ts';
-import chritzli from './chritzli/server.ts';
+import chribble from './chribble/server.ts';
 import fondue from './fondue/server.ts';
-import quizli from './quizli/server.ts';
+import quizle from './quizle/server.ts';
 import stadtLandFluss from './stadt-land-fluss/server.ts';
 import werwolf from './werwolf/server.ts';
 import zack from './zack/server.ts';
 import gumpi from './gumpi/server.ts';
-import schlaengli from './schlaengli/server.ts';
+import schlaengle from './schlaengle/server.ts';
 import tippRennen from './tipp-rennen/server.ts';
 import turmli from './turmli/server.ts';
+import spion from './spion/server.ts';
 
 export const GAMES: GameModule[] = [
-  chritzli,
+  spion,
+  chribble,
   fondue,
-  schlaengli,
+  schlaengle,
   gumpi,
   turmli,
   zack,
-  quizli,
+  quizle,
   tippRennen,
   stadtLandFluss,
   werwolf,

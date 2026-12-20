@@ -13,8 +13,14 @@ import {
 } from '../../../packages/shared/src/protocol.ts';
 import { RoomRegistry } from './registry.ts';
 import { Bucket, KeyedLimiter } from './ratelimit.ts';
+import { Store, normalizeIp } from './store.ts';
+import { authConfigFromEnv, authRouter, sessionFrom, type SessionUser } from './auth.ts';
+import { adminRouter } from './admin.ts';
 
 const PORT = Number(process.env.PORT ?? 3001);
+const startedAt = Date.now();
+const store = new Store(process.env.DATA_DIR ?? 'data');
+const auth = authConfigFromEnv();
 const here = dirname(fileURLToPath(import.meta.url));
 const webDist = resolve(here, '../../web/dist');
 
@@ -39,6 +45,8 @@ const io = new Server<ClientToServer, ServerToClient, {}, SocketData>(httpServer
 interface SocketData {
   code?: string;
   playerId?: string;
+  ip: string;
+  user: SessionUser | null;
   bucket: Bucket;
   chatBucket: Bucket;
   inputBucket: Bucket;
@@ -81,6 +89,57 @@ const registry = new RoomRegistry(GAMES, {
       if (frame !== null && frame !== undefined) io.to(socketId).emit('game:frame', { gameId, frame });
     }
   },
+  finished(room, result) {
+    // Statistik nur für Spieler, die mit Discord angemeldet sind.
+    const rows = result.rows
+      .map((r) => ({ r, userId: room.players.get(r.playerId)?.userId }))
+      .filter((x): x is { r: typeof x.r; userId: string } => Boolean(x.userId))
+      .map(({ r, userId }) => ({ userId, name: r.name, rank: r.rank, raw: r.raw, points: r.points }));
+    if (rows.length) store.record(result.gameId, rows, result.rows.length);
+  },
+});
+
+app.use(authRouter(auth, store));
+app.use(
+  adminRouter({
+    store,
+    registry,
+    games: GAMES,
+    auth,
+    startedAt,
+    disconnect(match, reason) {
+      let n = 0;
+      for (const socket of io.sockets.sockets.values()) {
+        const hit = (match.ip && socket.data.ip === match.ip) || (match.userId && socket.data.user?.id === match.userId);
+        if (!hit) continue;
+        const room = socket.data.code ? registry.get(socket.data.code) : undefined;
+        if (room && socket.data.playerId) {
+          room.remove(socket.data.playerId, reason);
+          registry.cleanup(room);
+        }
+        socket.emit('blocked', { reason });
+        socket.disconnect(true);
+        n++;
+      }
+      return n;
+    },
+    broadcast(text) {
+      for (const room of registry.all()) {
+        room.system(text);
+        room.touch();
+      }
+    },
+  }),
+);
+
+app.get('/api/catalog', (_req, res) => {
+  res.setHeader('Cache-Control', 'no-store');
+  res.json({
+    enabled: GAMES.filter((g) => g.meta.enabled).map((g) => g.meta.id),
+    announcement: store.config.data.announcement,
+    maintenance: store.config.data.maintenance,
+    login: Boolean(auth),
+  });
 });
 
 app.get('/health', (_req, res) => {
@@ -89,7 +148,7 @@ app.get('/health', (_req, res) => {
 
 if (existsSync(webDist)) {
   app.use(express.static(webDist, { index: false, maxAge: '1h' }));
-  app.get(/^\/(?!socket\.io|health).*/, (_req, res) => {
+  app.get(/^\/(?!socket\.io|health|api\/|auth\/).*/, (_req, res) => {
     res.sendFile(resolve(webDist, 'index.html'));
   });
 }
@@ -103,7 +162,7 @@ const joinLimiter = new KeyedLimiter(JOIN_LIMIT, JOIN_LIMIT / 60);
 
 function ipOf(socket: Socket) {
   const forwarded = process.env.TRUST_PROXY === '1' ? String(socket.handshake.headers['x-forwarded-for'] ?? '').split(',')[0].trim() : '';
-  return forwarded || socket.handshake.address;
+  return normalizeIp(forwarded || socket.handshake.address);
 }
 
 io.on('connection', (socket) => {
@@ -111,6 +170,25 @@ io.on('connection', (socket) => {
   socket.data.chatBucket = new Bucket(5, 1);
   socket.data.inputBucket = new Bucket(60, 30);
   const ip = ipOf(socket);
+  const user = sessionFrom(socket.handshake.headers.cookie, auth);
+  socket.data.ip = ip;
+  socket.data.user = user;
+
+  /** Gesperrte IPs und Konten kommen gar nicht erst rein. */
+  const banned = () => {
+    const ban = store.banFor(ip, user?.id);
+    if (!ban) return null;
+    const until = ban.until ? ` bis ${new Date(ban.until).toLocaleString('de-CH', { timeZone: 'Europe/Zurich', dateStyle: 'short', timeStyle: 'short' })}` : '';
+    return `Du bist auf SwissHub Games gesperrt${until}. Grund: ${ban.reason}`;
+  };
+  {
+    const reason = banned();
+    if (reason) {
+      socket.emit('blocked', { reason });
+      socket.disconnect(true);
+      return;
+    }
+  }
 
   const guard = (): boolean => {
     if (socket.data.bucket.take()) return true;
@@ -145,11 +223,14 @@ io.on('connection', (socket) => {
 
   socket.on('room:create', (payload, ack) => {
     if (typeof ack !== 'function' || !guard()) return;
+    const ban = banned();
+    if (ban) return ack({ ok: false, error: ban });
+    if (store.config.data.maintenance && !user?.admin) return ack({ ok: false, error: 'Wir machen gerade Wartung – neue Räume gehen gleich wieder.' });
     if (!createLimiter.take(ip)) return ack({ ok: false, error: 'Zu viele neue Räume. Versuch es gleich nochmals.' });
     leaveCurrent();
     const room = registry.create();
     if (!room) return ack({ ok: false, error: 'Gerade sind alle Räume belegt. Versuch es später.' });
-    const result = room.addPlayer(payload?.name, payload?.avatar, payload?.color);
+    const result = room.addPlayer(payload?.name, payload?.avatar, payload?.color, { ip, userId: user?.id });
     if (!result.ok) {
       registry.delete(room.code);
       return ack(result);
@@ -165,8 +246,10 @@ io.on('connection', (socket) => {
     const code = normalizeCode(String(payload?.code ?? ''));
     const room = code.length === ROOM_CODE_LENGTH ? registry.get(code) : undefined;
     if (!room) return ack({ ok: false, error: 'Diesen Raum gibt es nicht. Prüf den Code.' });
+    const ban = banned();
+    if (ban) return ack({ ok: false, error: ban });
     leaveCurrent();
-    const result = room.addPlayer(payload?.name, payload?.avatar, payload?.color);
+    const result = room.addPlayer(payload?.name, payload?.avatar, payload?.color, { ip, userId: user?.id });
     if (!result.ok) return ack(result);
     bind(room.code, result.player.id);
     ack({ ok: true, code: room.code, token: result.player.token, playerId: result.player.id });
@@ -180,8 +263,12 @@ io.on('connection', (socket) => {
     if (!room || typeof payload?.token !== 'string') return ack({ ok: false, error: 'Diesen Raum gibt es nicht mehr.' });
     const current = roomAndPlayer();
     if (current && (current.room !== room || room.players.get(current.playerId)?.token !== payload.token)) leaveCurrent();
+    const ban = banned();
+    if (ban) return ack({ ok: false, error: ban });
     const result = room.resume(payload.token);
     if (!result.ok) return ack(result);
+    result.player.ip = ip;
+    if (user && !result.player.userId) result.player.userId = user.id;
     bind(room.code, result.player.id);
     ack({ ok: true, code: room.code, token: result.player.token, playerId: result.player.id });
     room.touch();
@@ -282,10 +369,12 @@ io.on('connection', (socket) => {
 httpServer.listen(PORT, () => {
   console.log(`SwissHub Games läuft auf http://localhost:${PORT}`);
   console.log(`Spiele im Magazin: ${GAMES.filter((g) => g.meta.enabled).map((g) => g.meta.name).join(', ')}`);
+  console.log(auth ? `Discord-Anmeldung aktiv (${auth.publicUrl}${auth.guildId ? ', Admin-Rollen werden geprüft' : ', ohne DISCORD_GUILD_ID keine Admins'})` : 'Discord-Anmeldung aus (DISCORD_CLIENT_ID, DISCORD_CLIENT_SECRET, PUBLIC_URL, SESSION_SECRET fehlen)');
 });
 
 function shutdown() {
   console.log('Fahre herunter …');
+  store.flush();
   io.close();
   httpServer.close(() => process.exit(0));
   setTimeout(() => process.exit(0), 3000).unref();

@@ -6,16 +6,17 @@ import type { GameClientModule } from './client-sdk.ts';
 import { registerGameSounds, registerSoundFiles } from './sound.ts';
 import stadtLandFluss from './stadt-land-fluss/client.tsx';
 import werwolf from './werwolf/client.tsx';
-import chritzli from './chritzli/client.tsx';
+import chribble from './chribble/client.tsx';
 import fondue from './fondue/client.tsx';
-import quizli from './quizli/client.tsx';
+import quizle from './quizle/client.tsx';
 import zack from './zack/client.tsx';
 import gumpi from './gumpi/client.tsx';
-import schlaengli from './schlaengli/client.tsx';
+import schlaengle from './schlaengle/client.tsx';
 import tippRennen from './tipp-rennen/client.tsx';
 import turmli from './turmli/client.tsx';
+import spion from './spion/client.tsx';
 
-const CLIENTS: GameClientModule[] = [chritzli, fondue, schlaengli, gumpi, turmli, zack, quizli, tippRennen, stadtLandFluss, werwolf];
+const CLIENTS: GameClientModule[] = [spion, chribble, fondue, schlaengle, gumpi, turmli, zack, quizle, tippRennen, stadtLandFluss, werwolf];
 
 export const GAME_CLIENTS: Record<string, GameClientModule> = Object.fromEntries(CLIENTS.map((c) => [c.id, c]));
 
