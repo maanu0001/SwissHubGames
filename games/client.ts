@@ -15,8 +15,9 @@ import schlaengle from './schlaengle/client.tsx';
 import tippRennen from './tipp-rennen/client.tsx';
 import turmli from './turmli/client.tsx';
 import spion from './spion/client.tsx';
+import schiffli from './schiffli/client.tsx';
 
-const CLIENTS: GameClientModule[] = [spion, chribble, fondue, schlaengle, gumpi, turmli, zack, quizle, tippRennen, stadtLandFluss, werwolf];
+const CLIENTS: GameClientModule[] = [spion, schiffli, chribble, fondue, schlaengle, gumpi, turmli, zack, quizle, tippRennen, stadtLandFluss, werwolf];
 
 export const GAME_CLIENTS: Record<string, GameClientModule> = Object.fromEntries(CLIENTS.map((c) => [c.id, c]));
 
