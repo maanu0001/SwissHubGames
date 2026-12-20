@@ -1,0 +1,43 @@
+/* Ludo – Brett, Würfel und vier Ecken wie bei Ludo King */
+.ld { display: grid; gap: 0.8rem; }
+.ld-status { text-align: center; padding: 0.6rem 1rem; border-radius: 0.8rem; background: var(--raised); border: 1px solid var(--line); font-size: 15px; }
+.ld-dot { display: inline-block; width: 0.7rem; height: 0.7rem; border-radius: 99px; vertical-align: middle; }
+.ld-table {
+  display: grid; gap: 0.6rem; justify-content: center;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  grid-template-areas: 'tl tr' 'board board' 'bl br';
+  max-width: min(36rem, 72vh); margin: 0 auto; width: 100%;
+}
+.ld-board { grid-area: board; aspect-ratio: 1; border-radius: 0.9rem; overflow: hidden; background: #2a1748; padding: 0.4rem; box-shadow: 0 24px 50px -28px rgb(0 0 0 / 0.9); }
+.ld-board svg { width: 100%; height: 100%; display: block; }
+.ld-card { display: flex; align-items: center; justify-content: space-between; gap: 0.5rem; padding: 0.45rem 0.6rem; border-radius: 0.8rem; background: var(--surface); border: 1px solid var(--line); min-height: 3.6rem; transition: border-color 0.2s, box-shadow 0.2s; }
+.ld-card.tl { grid-area: tl; } .ld-card.tr { grid-area: tr; flex-direction: row-reverse; text-align: right; }
+.ld-card.bl { grid-area: bl; } .ld-card.br { grid-area: br; flex-direction: row-reverse; text-align: right; }
+.ld-card.tr .ld-card-who, .ld-card.br .ld-card-who { flex-direction: row-reverse; }
+.ld-card.empty { visibility: hidden; }
+.ld-card.active { border-color: var(--lc); box-shadow: 0 0 0 2px color-mix(in srgb, var(--lc) 40%, transparent), 0 0 24px -8px var(--lc); }
+.ld-card-who { display: flex; align-items: center; gap: 0.45rem; min-width: 0; }
+.ld-card-who > div { display: grid; min-width: 0; }
+.ld-card-who strong { font-size: 13.5px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.ld-card-who small { font-size: 11px; color: var(--ink-subtle); }
+.ld-card-who .avatar { box-shadow: inset 0 0 0 2px var(--lc); }
+.ld-bot { font-size: 1.3rem; width: 1.6rem; text-align: center; }
+.ld-dice { width: 3rem; height: 3rem; padding: 0; border: 0; background: none; flex: none; filter: drop-shadow(0 4px 6px rgb(0 0 0 / 0.4)); }
+.ld-dice svg { width: 100%; height: 100%; display: block; }
+.ld-dice.can { cursor: pointer; animation: ld-bounce 0.9s ease-in-out infinite; }
+.ld-dice.rolling svg { animation: ld-roll 0.56s cubic-bezier(0.3, 0.6, 0.4, 1); }
+.ld-dice:disabled { cursor: default; }
+@keyframes ld-bounce { 50% { transform: translateY(-4px) rotate(-6deg); } }
+@keyframes ld-roll { 0% { transform: rotate(0) scale(0.8); } 60% { transform: rotate(540deg) scale(1.1); } 100% { transform: rotate(720deg) scale(1); } }
+.ld-pin { transition: transform 0.13s ease-out; }
+.ld-pin.active .ld-pin-ring { animation: ld-ring 0.9s ease-in-out infinite; }
+@keyframes ld-ring { 50% { opacity: 0.25; } }
+.ld-pin.active > path { animation: ld-hop 0.9s ease-in-out infinite; }
+@keyframes ld-hop { 50% { transform: translateY(-0.12px); } }
+.ld-feed { display: grid; gap: 0.2rem; justify-items: center; min-height: 1.4rem; font-size: 13.5px; color: var(--ink-muted); }
+.ld-feed p { margin: 0; animation: fade-in 0.3s var(--ease) both; }
+@media (prefers-reduced-motion: reduce) { .ld-dice.can, .ld-pin.active .ld-pin-ring, .ld-pin.active > path { animation: none; } }
+.ld-cover { position: absolute; inset: 0; }
+.ld-cover svg { width: 100%; height: 100%; display: block; }
+.ld-cover-dice { animation: ld-cover-dice 3s ease-in-out infinite; transform-box: fill-box; }
+@keyframes ld-cover-dice { 0%, 100% { transform: translate(40px, 60px) rotate(-10deg); } 50% { transform: translate(40px, 50px) rotate(12deg); } }
