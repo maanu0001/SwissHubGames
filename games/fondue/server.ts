@@ -26,6 +26,14 @@ const SPLIT_SPEED = 900;
 const SPLIT_DECAY = 0.04;
 const SPLIT_COOLDOWN_MS = 350;
 /** Wann Teile wieder zusammenfliessen dürfen. */
+/** Füttern (W): Teile ab dieser Masse spucken einen Klecks aus. */
+export const FEED_MIN = 32;
+export const FEED_COST = 14;
+export const FEED_MASS = 12;
+const FEED_SPEED = 780;
+const FEED_COOLDOWN_MS = 90;
+/** Ausgespuckte Kleckse verschwinden nach dieser Zeit wieder (sonst füllt sich die Arena). */
+const FEED_TTL_MS = 45_000;
 export const mergeDelay = (mass: number) => 9000 + mass * 25;
 
 export const radius = (mass: number) => 6 * Math.sqrt(mass);
@@ -59,10 +67,24 @@ export interface Blob {
   alive: boolean;
   respawnAt: number;
   splitReady: number;
+  feedReady: number;
   best: number;
   kills: number;
   /** Bot: wann neu entscheiden. */
   thinkAt: number;
+}
+
+/** Ausgespuckter Käse (W) – alle dürfen ihn fressen. */
+export interface Glob {
+  id: number;
+  x: number;
+  y: number;
+  vx: number;
+  vy: number;
+  mass: number;
+  /** Index des Spielers, der ihn ausgespuckt hat (Farbe). */
+  owner: number;
+  born: number;
 }
 
 export interface Pellet {
@@ -77,6 +99,7 @@ export interface FondueState {
   size: number;
   blobs: Blob[];
   pellets: Pellet[];
+  globs: Glob[];
   deadline: number | null;
   durationMs: number;
   absent: PlayerId[];
@@ -174,6 +197,36 @@ export function split(s: FondueState, b: Blob): boolean {
   b.cells.push(...born);
   b.splitReady = s.now + SPLIT_COOLDOWN_MS;
   return true;
+}
+
+/** W: Jeder grosse Teil spuckt einen Klecks Käse in Zeigerrichtung. */
+export function feedMass(s: FondueState, b: Blob): boolean {
+  if (!b.alive || s.now < b.feedReady) return false;
+  let ux = b.dx;
+  let uy = b.dy;
+  const len = Math.hypot(ux, uy);
+  if (len < 0.01) {
+    ux = 1;
+    uy = 0;
+  } else {
+    ux /= len;
+    uy /= len;
+  }
+  const owner = s.blobs.indexOf(b);
+  let fed = false;
+  for (const c of b.cells) {
+    if (c.mass < FEED_MIN) continue;
+    c.mass -= FEED_COST;
+    const r = radius(c.mass);
+    // Leicht gestreut, wie bei Agar.io
+    const spread = ((s.cellId % 7) - 3) * 0.02;
+    const vx = ux * Math.cos(spread) - uy * Math.sin(spread);
+    const vy = ux * Math.sin(spread) + uy * Math.cos(spread);
+    s.globs.push({ id: ++s.cellId, x: c.x + vx * (r + 14), y: c.y + vy * (r + 14), vx: vx * FEED_SPEED, vy: vy * FEED_SPEED, mass: FEED_MASS, owner, born: s.now });
+    fed = true;
+  }
+  if (fed) b.feedReady = s.now + FEED_COOLDOWN_MS;
+  return fed;
 }
 
 function botThink(ctx: GameContext, s: FondueState, b: Blob) {
@@ -329,6 +382,37 @@ export function step(ctx: GameContext, s: FondueState, dt: number) {
     b.cells = b.cells.filter((c) => c.mass > 0);
   }
 
+  // Ausgespuckter Käse gleitet aus und bleibt liegen
+  for (const g of s.globs) {
+    if (!g.vx && !g.vy) continue;
+    g.x = Math.min(s.size - 10, Math.max(10, g.x + g.vx * sec));
+    g.y = Math.min(s.size - 10, Math.max(10, g.y + g.vy * sec));
+    const decay = Math.pow(0.004, sec);
+    g.vx *= decay;
+    g.vy *= decay;
+    if (Math.hypot(g.vx, g.vy) < 12) g.vx = g.vy = 0;
+  }
+  if (s.globs.length) {
+    s.globs = s.globs.filter((g) => s.now - g.born < FEED_TTL_MS);
+    for (const [bi, b] of s.blobs.entries()) {
+      if (!b.alive) continue;
+      for (const c of b.cells) {
+        if (c.mass < FEED_MASS * 1.1) continue;
+        const r = radius(c.mass);
+        for (const g of s.globs) {
+          if (g.mass <= 0) continue;
+          // Eigene Kleckse erst nach kurzer Zeit wieder fressbar – sonst schluckt man sie sofort.
+          if (g.owner === bi && s.now - g.born < 700) continue;
+          if (Math.hypot(g.x - c.x, g.y - c.y) < r) {
+            c.mass = Math.min(MAX_CELL_MASS, c.mass + g.mass);
+            g.mass = 0;
+          }
+        }
+      }
+    }
+    s.globs = s.globs.filter((g) => g.mass > 0);
+  }
+
   // Brot fressen
   for (const b of s.blobs) {
     if (!b.alive) continue;
@@ -382,7 +466,7 @@ export const fondue: GameModule<FondueState> = {
     name: 'Fondue.io',
     tagline: 'Du bist flüssiger Käse. Friss Brot, teil dich, schluck die Kleinen.',
     description:
-      'Echtzeit-Arena im Caquelon (à la Agar.io): Steuere deinen Käse mit Maus oder Finger, sammle Brotwürfel und schluck kleinere Käse. Mit der Leertaste teilst du dich – die Hälfte schiesst nach vorn und schnappt sich Fliehende. Nach ein paar Sekunden fliessen deine Teile wieder zusammen. Am Ende zählt die grösste Masse, die du erreicht hast.',
+      'Echtzeit-Arena im Caquelon (à la Agar.io): Steuere deinen Käse mit Maus oder Finger, sammle Brotwürfel und schluck kleinere Käse. Mit der Leertaste teilst du dich – die Hälfte schiesst nach vorn und schnappt sich Fliehende. Mit W spuckst du Käse aus, um Teamkollegen zu füttern oder Gegner anzulocken. Nach ein paar Sekunden fliessen deine Teile wieder zusammen. Am Ende zählt die grösste Masse, die du erreicht hast.',
     minPlayers: 1,
     maxPlayers: 24,
     durationMin: 4,
@@ -406,6 +490,7 @@ export const fondue: GameModule<FondueState> = {
       size,
       blobs: [],
       pellets: [],
+      globs: [],
       deadline: null,
       durationMs: numberSetting(settings, 'minutes', 3, 1, 8) * 60_000,
       absent: [],
@@ -416,7 +501,7 @@ export const fondue: GameModule<FondueState> = {
     };
     const make = (id: string, name: string, color: string, avatar: string, bot: boolean): Blob => ({
       id, name, color, avatar, bot, cells: [], dx: 0, dy: 0, alive: true,
-      respawnAt: 0, splitReady: 0, best: START_MASS, kills: 0, thinkAt: 0,
+      respawnAt: 0, splitReady: 0, feedReady: 0, best: START_MASS, kills: 0, thinkAt: 0,
     });
     for (const p of players) s.blobs.push(make(p.id, p.name, p.color, p.avatar, false));
     for (let i = 0; i < botCount; i++) s.blobs.push(make(`bot-${i + 1}`, BOT_NAMES[i % BOT_NAMES.length], BOT_COLORS[i % BOT_COLORS.length], BOT_AVATARS[i % BOT_AVATARS.length], true));
@@ -432,6 +517,22 @@ export const fondue: GameModule<FondueState> = {
 
   onAction(ctx, s, playerId, raw) {
     if (!isRecord(raw)) return;
+    if (raw.type === 'feed' && s.phase === 'playing') {
+      const b = s.blobs.find((x) => x.id === playerId);
+      if (b?.alive) {
+        s.now = ctx.now();
+        const dx = Number(raw.x);
+        const dy = Number(raw.y);
+        if (Number.isFinite(dx) && Number.isFinite(dy) && Math.hypot(dx, dy) > 0.01) {
+          const len = Math.hypot(dx, dy);
+          const k = len > 1 ? 1 / len : 1;
+          b.dx = dx * k;
+          b.dy = dy * k;
+        }
+        feedMass(s, b);
+      }
+      return;
+    }
     if (raw.type === 'split' && s.phase === 'playing') {
       const b = s.blobs.find((x) => x.id === playerId);
       if (b?.alive) {
@@ -462,6 +563,9 @@ export const fondue: GameModule<FondueState> = {
       const k = len > 1 ? 1 / len : 1;
       b.dx = dx * k;
       b.dy = dy * k;
+    } else if (raw.t === 'feed' && s.phase === 'playing' && b.alive) {
+      s.now = ctx.now();
+      feedMass(s, b);
     } else if (raw.t === 'split' && s.phase === 'playing' && b.alive) {
       s.now = ctx.now();
       split(s, b);
@@ -491,11 +595,17 @@ export const fondue: GameModule<FondueState> = {
       if (!b.alive) return;
       for (const cell of b.cells) cells.push(i, cell.id, Math.round(cell.x), Math.round(cell.y), Math.round(cell.mass * 10) / 10);
     });
+    // Ausgespuckter Käse: ID, x, y, Besitzer
+    const globs: number[] = [];
+    for (const g of s.globs) {
+      if (Math.abs(g.x - c.x) < reach && Math.abs(g.y - c.y) < reach) globs.push(g.id, Math.round(g.x), Math.round(g.y), g.owner);
+    }
     const me = playerId ? s.blobs.find((b) => b.id === playerId) : undefined;
     return {
       t: s.now,
       f: focus ? s.blobs.indexOf(focus) : -1,
       c: cells,
+      g: globs,
       p: pellets,
       me: me
         ? { alive: me.alive, respawnAt: me.respawnAt, mass: Math.round(totalMass(me)), parts: me.cells.length, canSplit: me.cells.length < MAX_CELLS && me.cells.some((x) => x.mass >= SPLIT_MIN) }

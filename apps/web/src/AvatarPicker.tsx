@@ -1,7 +1,8 @@
-import { AVATARS, PLAYER_COLORS } from '@shared/avatars.ts';
+import { AVATARS, PLAYER_COLORS, avatarLabel, avatarUrl, isCustomAvatar } from '@shared/avatars.ts';
 import { Avatar } from './ui.tsx';
+import { useAccount } from './account.ts';
 
-/** Raster mit allen Avataren und Farben. */
+/** Raster mit allen Figuren und Farben – plus dein eigener Avatar, wenn du angemeldet bist. */
 export function AvatarPicker({
   avatar,
   color,
@@ -17,17 +18,27 @@ export function AvatarPicker({
   onColor: (c: string) => void;
   takenColors?: string[];
 }) {
+  const { user, stats } = useAccount();
+  const own = stats?.look && isCustomAvatar(stats.look) ? stats.look : null;
+  const choices: { id: string; label: string }[] = [...(own ? [{ id: own, label: 'Dein Avatar' }] : []), ...AVATARS];
   return (
     <div className="avatar-picker">
       <div className="avatar-preview">
         <Avatar name={name || '?'} color={color} avatar={avatar} size="xl" />
         <div>
           <p style={{ fontWeight: 700 }}>{name || 'Dein Name'}</p>
-          <p className="meta">{AVATARS.find((a) => a.id === avatar)?.label}</p>
+          <p className="meta">{avatar === own ? 'Dein Avatar' : avatarLabel(avatar)}</p>
+          {user ? (
+            <a className="meta avatar-build-link" href="/profil#avatar">
+              {own ? 'Eigenen Avatar bearbeiten' : 'Eigenen Avatar bauen'}
+            </a>
+          ) : (
+            <p className="meta">Mit Discord angemeldet baust du dir einen eigenen Avatar.</p>
+          )}
         </div>
       </div>
       <div className="avatar-grid" role="radiogroup" aria-label="Avatar">
-        {AVATARS.map((a) => (
+        {choices.map((a) => (
           <button
             key={a.id}
             type="button"
@@ -35,11 +46,11 @@ export function AvatarPicker({
             aria-checked={a.id === avatar}
             aria-label={a.label}
             title={a.label}
-            className={`avatar-choice${a.id === avatar ? ' on' : ''}`}
+            className={`avatar-choice${a.id === avatar ? ' on' : ''}${a.id === own ? ' own' : ''}`}
             style={{ ['--pc' as string]: color }}
             onClick={() => onAvatar(a.id)}
           >
-            {a.glyph}
+            <img src={avatarUrl(a.id) ?? ''} alt="" draggable={false} />
           </button>
         ))}
       </div>

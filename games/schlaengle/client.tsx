@@ -1,9 +1,8 @@
 import { useEffect, useRef, useState } from 'react';
-import { avatarGlyph } from '../../packages/shared/src/avatars.ts';
 import type { GameClientModule, GameViewProps } from '../client-sdk.ts';
 import { sfx } from '../sound.ts';
-import { Avatar } from '../ui-kit.tsx';
-import { viewWidth } from './server.ts';
+import { Avatar, drawAvatar } from '../ui-kit.tsx';
+import { BASE_SPEED, BOOST_MIN, BOOST_SPEED, turnRate, viewWidth } from './server.ts';
 import './schlaengle.css';
 
 interface SnakeInfo {
@@ -58,6 +57,10 @@ function Arena({ view, frames, input, playing }: { view: SView; frames: GameView
   viewRef.current = view;
   const send = useRef(input);
   send.current = input;
+  /** Lokale Steuerung, damit die eigene Schlange sofort reagiert (Vorhersage). */
+  const ctl = useRef<{ angle: number | null; boost: boolean }>({ angle: null, boost: false });
+  const playingRef = useRef(playing);
+  playingRef.current = playing;
 
   useEffect(() => {
     const cv = canvas.current!;
@@ -70,6 +73,9 @@ function Arena({ view, frames, input, playing }: { view: SView; frames: GameView
     let last = performance.now();
     let myMass = 0;
     let lastEat = 0;
+    let frameAt = performance.now();
+    /** Letzter echter Kopf der eigenen Schlange vom Server: x, y, Winkel. */
+    let myHead: { x: number; y: number; a: number } | null = null;
 
     const unsub = frames.subscribe((f: Frame) => {
       if (!f?.s) return;
@@ -82,6 +88,10 @@ function Arena({ view, frames, input, playing }: { view: SView; frames: GameView
         if (!f.me.alive && frame?.me?.alive) sfx('fail', ID);
         myMass = f.me.alive ? f.me.mass : 0;
       }
+      frameAt = performance.now();
+      const meIdx = viewRef.current.meIndex;
+      const row = meIdx >= 0 ? f.s.find((x) => x[0] === meIdx) : undefined;
+      myHead = row && row.length >= 7 ? { x: row[3], y: row[4], a: Math.atan2(row[4] - row[6], row[3] - row[5]) } : null;
       frame = f;
     });
     const resize = () => {
@@ -102,7 +112,7 @@ function Arena({ view, frames, input, playing }: { view: SView; frames: GameView
       const v = viewRef.current;
       const W = cv.width;
       const H = cv.height;
-      const k = 1 - Math.exp(-dt * 16);
+      const k = 1 - Math.exp(-dt * 28);
 
       // Schlangen weich nachführen: Punkte zum neuen Stand gleiten lassen
       const live = new Set<number>();
@@ -129,10 +139,62 @@ function Arena({ view, frames, input, playing }: { view: SView; frames: GameView
       }
       for (const idx of [...shown.keys()]) if (!live.has(idx)) shown.delete(idx);
 
+      // Eigene Schlange vorhersagen: vom letzten Server-Kopf aus mit der
+      // aktuellen Mausrichtung weiterfahren, so weit wie Netz + Takt hinterher
+      // hinken. So reagiert der Kopf sofort auf die Maus statt erst nach dem
+      // Umweg über den Server.
+      let lead: number[] | null = null;
+      let leadAngle = 0;
+      const mine = shown.get(v.meIndex);
+      if (mine && myHead && frame?.me?.alive && playingRef.current && v.phase === 'play') {
+        const ahead = Math.min(0.18, 0.06 + (now - frameAt) / 1000);
+        const aim = ctl.current.angle ?? myHead.a;
+        const speed = ctl.current.boost && myMass > BOOST_MIN ? BOOST_SPEED : BASE_SPEED;
+        const turn = turnRate(myMass || 18);
+        let x = myHead.x;
+        let y = myHead.y;
+        let a = myHead.a;
+        const pts: number[] = [];
+        const h = 1 / 120;
+        for (let s = 0; s < ahead; s += h) {
+          const d = Math.atan2(Math.sin(aim - a), Math.cos(aim - a));
+          a += Math.max(-turn * h, Math.min(turn * h, d));
+          x += Math.cos(a) * speed * h;
+          y += Math.sin(a) * speed * h;
+          pts.push(x, y);
+        }
+        // Von der geglätteten Schlange zum echten Kopf und weiter zur Vorhersage
+        const path = [mine.pts[0], mine.pts[1], myHead.x, myHead.y, ...pts];
+        const gap = Math.max(5, mine.r * 0.55);
+        lead = [];
+        let px = path[0];
+        let py = path[1];
+        for (let i = 2; i < path.length; i += 2) {
+          const dx = path[i] - px;
+          const dy = path[i + 1] - py;
+          const dist = Math.hypot(dx, dy);
+          if (dist < gap) continue;
+          const n = Math.floor(dist / gap);
+          for (let j = 1; j <= n; j++) lead.push(px + (dx * j) / n, py + (dy * j) / n);
+          px = path[i];
+          py = path[i + 1];
+        }
+        lead.reverse();
+        // Paare wieder in x, y-Reihenfolge bringen (reverse hat sie vertauscht)
+        for (let i = 0; i < lead.length; i += 2) [lead[i], lead[i + 1]] = [lead[i + 1], lead[i]];
+        leadAngle = a;
+        if (lead.length === 0) lead.push(x, y);
+        lead[0] = x;
+        lead[1] = y;
+      }
+
       const focus = frame ? shown.get(frame.f) : undefined;
       if (focus) {
-        cam.x += (focus.pts[0] - cam.x) * Math.min(1, k * 1.6);
-        cam.y += (focus.pts[1] - cam.y) * Math.min(1, k * 1.6);
+        const fx = focus === mine && lead ? lead[0] : focus.pts[0];
+        const fy = focus === mine && lead ? lead[1] : focus.pts[1];
+        const follow = focus === mine && lead ? 1 : Math.min(1, k * 1.6);
+        cam.x += (fx - cam.x) * follow;
+        cam.y += (fy - cam.y) * follow;
         const target = viewWidth(focus.r) * (W / H < 1 ? 0.7 : 1);
         cam.w += (target - cam.w) * Math.min(1, dt * 1.5);
       }
@@ -199,7 +261,8 @@ function Arena({ view, frames, input, playing }: { view: SView; frames: GameView
         const info = v.snakes[idx];
         if (!info) continue;
         const r = s.r * scale;
-        const pts = s.pts;
+        const own = idx === v.meIndex && lead;
+        const pts = own ? [...lead!, ...s.pts] : s.pts;
         const dark = shade(info.color, -0.28);
         if (pts.length < 2) continue;
         if (s.boost) {
@@ -225,7 +288,7 @@ function Arena({ view, frames, input, playing }: { view: SView; frames: GameView
         // Kopf mit Augen in Fahrtrichtung
         const hx = toX(pts[0]);
         const hy = toY(pts[1]);
-        const a = pts.length >= 4 ? Math.atan2(pts[1] - pts[3], pts[0] - pts[2]) : 0;
+        const a = own ? leadAngle : pts.length >= 4 ? Math.atan2(pts[1] - pts[3], pts[0] - pts[2]) : 0;
         for (const side of [-1, 1]) {
           const ex = hx + Math.cos(a) * r * 0.35 + Math.cos(a + Math.PI / 2) * side * r * 0.45;
           const ey = hy + Math.sin(a) * r * 0.35 + Math.sin(a + Math.PI / 2) * side * r * 0.45;
@@ -239,15 +302,8 @@ function Arena({ view, frames, input, playing }: { view: SView; frames: GameView
           g.fill();
         }
         // Avatar und Name über dem Kopf
-        const glyph = avatarGlyph(info.avatar);
         const fs = Math.max(11, Math.min(22, r * 0.9));
-        if (glyph) {
-          g.font = `${Math.round(fs * 1.1)}px "Apple Color Emoji","Segoe UI Emoji","Noto Color Emoji",sans-serif`;
-          g.textAlign = 'center';
-          g.textBaseline = 'middle';
-          g.fillStyle = '#fff';
-          g.fillText(glyph, hx, hy - r - fs * 1.9);
-        }
+        drawAvatar(g, info.avatar, hx, hy - r - fs * 2.3, fs * 2.4);
         g.font = `700 ${fs}px Inter, sans-serif`;
         g.textAlign = 'center';
         g.textBaseline = 'middle';
@@ -303,14 +359,18 @@ function Arena({ view, frames, input, playing }: { view: SView; frames: GameView
       const dx = e.clientX - (r.left + r.width / 2);
       const dy = e.clientY - (r.top + r.height / 2);
       if (Math.hypot(dx, dy) > 6) angle = Math.atan2(dy, dx);
+      ctl.current.angle = angle;
+      // Sofort schicken (höchstens alle 16 ms), nicht erst beim nächsten Intervall
+      if (performance.now() - sentAt > 16) flush();
     };
     let sentAt = 0;
     const flush = () => {
       const boost = mouseBoost || keyBoost;
+      ctl.current.boost = boost;
       const now = performance.now();
       // Richtung und Schub immer zusammen – und regelmässig wiederholt, weil
       // Eingaben unterwegs verloren gehen dürfen (sonst klemmt der Schub).
-      const changed = (angle !== null && Math.abs(angle - sentAngle) > 0.02) || boost !== sentBoost;
+      const changed = (angle !== null && Math.abs(angle - sentAngle) > 0.01) || boost !== sentBoost;
       if (!changed && now - sentAt < 250) return;
       if (angle !== null) sentAngle = angle;
       if (boost && !sentBoost) sfx('whoosh', ID);
@@ -318,7 +378,7 @@ function Arena({ view, frames, input, playing }: { view: SView; frames: GameView
       sentAt = now;
       send.current({ t: 'aim', a: angle === null ? null : Math.round(angle * 1000) / 1000, b: boost });
     };
-    const id = setInterval(flush, 50);
+    const id = setInterval(flush, 33);
     const down = (e: PointerEvent) => {
       aim(e);
       // Maus: Klick = Schub. Finger: ein zweiter Finger oder der Knopf gibt Schub.

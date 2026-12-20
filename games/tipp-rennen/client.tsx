@@ -200,8 +200,13 @@ function Cover() {
         <i />
         <i />
       </div>
-      <span className="tr-cover-car c1">🏎️</span>
-      <span className="tr-cover-car c2">🚗</span>
+      {/* Emoji-Autos schauen nach links – gespiegelt fahren sie mit der Strasse nach rechts. */}
+      <span className="tr-cover-car c1">
+        <span className="flip">🏎️</span>
+      </span>
+      <span className="tr-cover-car c2">
+        <span className="flip">🚗</span>
+      </span>
       <span className="tr-cover-keys">
         {['Q', 'W', 'E', 'R', 'T', 'Z'].map((k) => (
           <b key={k}>{k}</b>

@@ -18,9 +18,15 @@ import schlaengle from './schlaengle/server.ts';
 import tippRennen from './tipp-rennen/server.ts';
 import turmli from './turmli/server.ts';
 import spion from './spion/server.ts';
+import schiffli from './schiffli/server.ts';
+import schach from './schach/server.ts';
+import ludo from './ludo/server.ts';
 
 export const GAMES: GameModule[] = [
   spion,
+  schiffli,
+  schach,
+  ludo,
   chribble,
   fondue,
   schlaengle,

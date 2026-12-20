@@ -317,19 +317,19 @@ a { color: var(--brand-text); }
   box-shadow: inset 0 -2px 0 rgb(0 0 0 / 0.18);
   line-height: 1;
 }
-/* Avatar mit Motiv: Tier auf getönter Fläche, Spielerfarbe als Ring */
-.avatar-glyph {
-  background: color-mix(in srgb, var(--pc) 22%, var(--raised));
+/* Avatar mit Figur: Figur auf getönter Fläche, Spielerfarbe als Ring */
+.avatar-art {
+  background: radial-gradient(circle at 50% 35%, color-mix(in srgb, var(--pc) 38%, var(--raised)) 0%, color-mix(in srgb, var(--pc) 14%, var(--raised)) 75%);
   box-shadow: inset 0 0 0 2px var(--pc), inset 0 -3px 0 rgb(0 0 0 / 0.2);
-  font-size: 1.15rem;
-  font-family: 'Apple Color Emoji', 'Segoe UI Emoji', 'Noto Color Emoji', sans-serif;
+  overflow: hidden;
 }
+.avatar-art img { width: 92%; height: 92%; display: block; pointer-events: none; user-select: none; filter: drop-shadow(0 1px 0 rgb(0 0 0 / 0.35)); }
 .avatar-sm { width: 1.6rem; height: 1.6rem; border-radius: 0.45rem; font-size: 11px; }
-.avatar-sm.avatar-glyph { font-size: 0.9rem; box-shadow: inset 0 0 0 1.5px var(--pc); }
+.avatar-sm.avatar-art { box-shadow: inset 0 0 0 1.5px var(--pc); }
 .avatar-lg { width: 3rem; height: 3rem; border-radius: 0.8rem; font-size: 17px; }
-.avatar-lg.avatar-glyph { font-size: 1.6rem; box-shadow: inset 0 0 0 2.5px var(--pc), inset 0 -3px 0 rgb(0 0 0 / 0.2); }
+.avatar-lg.avatar-art { box-shadow: inset 0 0 0 2.5px var(--pc), inset 0 -3px 0 rgb(0 0 0 / 0.2); }
 .avatar-xl { width: 4.5rem; height: 4.5rem; border-radius: 1.1rem; font-size: 24px; }
-.avatar-xl.avatar-glyph { font-size: 2.5rem; box-shadow: inset 0 0 0 3px var(--pc), inset 0 -4px 0 rgb(0 0 0 / 0.2); }
+.avatar-xl.avatar-art { box-shadow: inset 0 0 0 3px var(--pc), inset 0 -4px 0 rgb(0 0 0 / 0.2); }
 
 .dot { width: 0.5rem; height: 0.5rem; border-radius: 999px; background: var(--ink-subtle); flex: none; }
 .dot-on { background: var(--success-text); box-shadow: 0 0 0 3px color-mix(in srgb, var(--success) 25%, transparent); }
@@ -789,8 +789,7 @@ a.btn-ghost { color: var(--ink-muted); }
 .avatar-choice {
   aspect-ratio: 1;
   display: grid; place-items: center;
-  font-size: 1.35rem; line-height: 1;
-  font-family: 'Apple Color Emoji', 'Segoe UI Emoji', 'Noto Color Emoji', sans-serif;
+  padding: 0.15rem;
   background: var(--raised);
   border: 1px solid var(--line);
   border-radius: 0.6rem;
@@ -803,6 +802,9 @@ a.btn-ghost { color: var(--ink-muted); }
   border-color: var(--pc);
   box-shadow: 0 0 0 2px color-mix(in srgb, var(--pc) 40%, transparent);
 }
+.avatar-choice img { width: 100%; height: 100%; display: block; pointer-events: none; }
+.avatar-choice.own { border-color: var(--warning-text); }
+.avatar-build-link { color: var(--tech-text); text-decoration: underline; text-underline-offset: 2px; }
 .color-row { display: flex; flex-wrap: wrap; gap: 0.4rem; }
 .color-choice {
   width: 1.6rem; height: 1.6rem; border-radius: 99px; border: 0; cursor: pointer;
@@ -1064,3 +1066,34 @@ textarea.input { resize: vertical; font: inherit; }
 .admin-tabs .entry-tab { flex: 1 1 auto; }
 .admin-switch { justify-self: start; }
 .admin-switch input { flex: none; width: 2.6rem; min-width: 2.6rem; padding: 0; border: 0; }
+
+/* ------------------------------------------------------------ Avatar-Baukasten */
+.builder { display: grid; grid-template-columns: 13rem minmax(0, 1fr); gap: 1.5rem; align-items: start; }
+@media (max-width: 720px) { .builder { grid-template-columns: 1fr; justify-items: center; } }
+.builder-stage { display: grid; gap: 0.6rem; justify-items: center; }
+.builder-preview {
+  width: 12rem; height: 12rem; border-radius: 2rem; display: grid; place-items: center;
+  background: radial-gradient(circle at 50% 30%, color-mix(in srgb, var(--warning-text) 22%, var(--raised)), var(--void) 80%);
+  box-shadow: inset 0 0 0 1px var(--line-strong), 0 24px 40px -24px rgb(0 0 0 / 0.8);
+}
+.builder-preview img { width: 88%; height: 88%; animation: builder-bob 2.6s ease-in-out infinite; }
+@keyframes builder-bob { 50% { transform: translateY(-5px) rotate(-2deg); } }
+@media (prefers-reduced-motion: reduce) { .builder-preview img { animation: none; } }
+.builder-parts { display: grid; gap: 0.9rem; width: 100%; }
+.builder-part > .meta { margin-bottom: 0.35rem; display: block; }
+.builder-options { display: flex; gap: 0.35rem; overflow-x: auto; padding-bottom: 0.3rem; scrollbar-width: thin; }
+.builder-opt {
+  flex: none; width: 3.4rem; height: 3.4rem; padding: 0.15rem; border-radius: 0.7rem; cursor: pointer;
+  background: var(--raised); border: 1px solid var(--line); transition: transform 140ms var(--ease), border-color 140ms;
+}
+.builder-opt img { width: 100%; height: 100%; display: block; pointer-events: none; }
+.builder-opt:hover { transform: translateY(-2px); border-color: var(--line-strong); }
+.builder-opt.on { border-color: var(--warning-text); box-shadow: 0 0 0 2px color-mix(in srgb, var(--warning-text) 35%, transparent); background: color-mix(in srgb, var(--warning-text) 12%, var(--raised)); }
+.builder-actions { display: flex; flex-wrap: wrap; gap: 0.5rem; justify-content: center; }
+.profile-look { width: 5.5rem; height: 5.5rem; border-radius: 1.4rem; display: grid; place-items: center; flex: none;
+  background: radial-gradient(circle at 50% 30%, color-mix(in srgb, var(--warning-text) 22%, var(--raised)), var(--void) 85%);
+  box-shadow: inset 0 0 0 1px var(--line-strong); position: relative; }
+.profile-look img.art { width: 90%; height: 90%; }
+.profile-look .discord-avatar { position: absolute; right: -0.4rem; bottom: -0.4rem; box-shadow: 0 0 0 3px var(--canvas); }
+.share-row { display: flex; flex-wrap: wrap; gap: 0.5rem; align-items: center; }
+.share-url { font-family: var(--font-mono); font-size: 12.5px; color: var(--ink-muted); background: var(--void); border: 1px solid var(--line); border-radius: 0.5rem; padding: 0.4rem 0.6rem; overflow-wrap: anywhere; }

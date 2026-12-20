@@ -13,12 +13,12 @@ describe('Raum: Avatare, Verlassen und Wieder beitreten', () => {
 
   it('nimmt nur gültige Avatare an', () => {
     const { room } = makeRoom();
-    const a = room.addPlayer('Manu', 'fuchs');
-    expect(a.ok && a.player.avatar).toBe('fuchs');
+    const a = room.addPlayer('Manu', 'noob');
+    expect(a.ok && a.player.avatar).toBe('noob');
     const b = room.addPlayer('Lea', '<script>');
     expect(b.ok && b.player.avatar).not.toBe('<script>');
     if (!a.ok) return;
-    expect(room.updateProfile(a.player.id, { avatar: 'pizza' }).ok).toBe(true);
+    expect(room.updateProfile(a.player.id, { avatar: 'king' }).ok).toBe(true);
     expect(room.updateProfile(a.player.id, { avatar: 'nope' }).ok).toBe(false);
     expect(room.updateProfile(a.player.id, { color: 'red' }).ok).toBe(false);
   });

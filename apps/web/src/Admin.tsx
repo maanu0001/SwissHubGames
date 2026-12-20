@@ -417,7 +417,7 @@ export function Admin() {
                       <tr key={u.id}>
                         <td className="num">{i + 1}</td>
                         <td>
-                          <strong>{u.name}</strong> <code className="ip">{u.id}</code>
+                          <a href={`/profil/${u.id}`}><strong>{u.name}</strong></a> <code className="ip">{u.id}</code>
                         </td>
                         <td className="num">{u.played}</td>
                         <td className="num">{u.wins}</td>

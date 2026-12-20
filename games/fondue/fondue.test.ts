@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { harness } from '../test-utils.ts';
-import fondue, { MAX_CELLS, START_MASS, totalMass } from './server.ts';
+import fondue, { FEED_COST, FEED_MASS, MAX_CELLS, START_MASS, totalMass } from './server.ts';
 
 describe('Fondue.io', () => {
   it('bewegt Käse, lässt sie wachsen und endet nach Ablauf der Zeit', () => {
@@ -58,6 +58,28 @@ describe('Fondue.io', () => {
     h.input('p1', { t: 'aim', x: 0, y: 0 });
     h.run(40_000);
     expect(me.cells).toHaveLength(1);
+  });
+
+  it('W spuckt Käse aus, den andere fressen können', () => {
+    const h = harness(fondue, 2, { minutes: 1, bots: 0 });
+    h.tick();
+    const [a, b] = h.state.blobs;
+    Object.assign(a.cells[0], { mass: 100, x: 600, y: 600 });
+    Object.assign(b.cells[0], { mass: 60, x: 1000, y: 600 });
+    h.act('p1', { type: 'feed', x: 1, y: 0 });
+    expect(a.cells[0].mass).toBe(100 - FEED_COST);
+    expect(h.state.globs).toHaveLength(1);
+    h.input('p1', { t: 'aim', x: 0, y: 0 });
+    h.input('p2', { t: 'aim', x: 0, y: 0 });
+    h.run(1000);
+    // Ausgerutscht und liegen geblieben
+    const g = h.state.globs[0];
+    expect(g.x).toBeGreaterThan(700);
+    expect(g.vx).toBe(0);
+    Object.assign(g, { x: b.cells[0].x, y: b.cells[0].y });
+    h.run(50);
+    expect(h.state.globs).toHaveLength(0);
+    expect(b.cells[0].mass).toBeGreaterThanOrEqual(60 + FEED_MASS - 1);
   });
 
   it('kleine Käse können sich nicht teilen', () => {

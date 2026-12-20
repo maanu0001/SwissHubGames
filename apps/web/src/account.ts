@@ -27,6 +27,9 @@ export interface UserStats {
   wins: number;
   points: number;
   firstSeen: number;
+  lastSeen?: number;
+  /** Eigener Spiel-Avatar. */
+  look?: string | null;
   games: Record<string, GameStat>;
 }
 

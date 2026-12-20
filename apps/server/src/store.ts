@@ -54,6 +54,8 @@ export interface UserStats {
   id: string;
   name: string;
   avatar: string | null;
+  /** Selbst gebauter Spiel-Avatar (`av.…`) oder Figur-ID. */
+  look?: string | null;
   firstSeen: number;
   lastSeen: number;
   played: number;
@@ -194,6 +196,14 @@ export class Store {
       }
     }
     this.stats.save();
+  }
+
+  setLook(id: string, look: string | null) {
+    const u = this.stats.data.users[id];
+    if (!u) return false;
+    u.look = look;
+    this.stats.save();
+    return true;
   }
 
   user(id: string): UserStats | null {

@@ -33,7 +33,7 @@ export function GameCover({ meta, issue, selected, onSelect, disabled, playable 
         <p className="cover-tagline">{meta.tagline}</p>
         <div className="cover-facts">
           <span className="badge">
-            <Icon name="users" size={13} /> {meta.minPlayers}–{meta.maxPlayers}
+            <Icon name="users" size={13} /> {meta.minPlayers === meta.maxPlayers ? meta.minPlayers : `${meta.minPlayers}–${meta.maxPlayers}`}
           </span>
           <span className="badge">
             <Icon name="clock" size={13} /> ca. {meta.durationMin} Min.
