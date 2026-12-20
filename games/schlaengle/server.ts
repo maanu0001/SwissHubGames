@@ -7,11 +7,11 @@ import { type GameContext, type GameModule, type GamePlayer, type PlayerId, type
  * fährt, zerfällt zu leuchtenden Punkten – die anderen fressen sie auf.
  * Es zählt die grösste Länge.
  *
- * Läuft in Echtzeit: 20 Takte pro Sekunde, jeder Browser bekommt nur, was
+ * Läuft in Echtzeit: 30 Takte pro Sekunde, jeder Browser bekommt nur, was
  * in seiner Nähe liegt.
  */
 
-const TICK_MS = 50;
+const TICK_MS = 33;
 const COUNTDOWN_MS = 3000;
 const RESPAWN_MS = 2500;
 export const START_MASS = 18;
@@ -27,7 +27,7 @@ const FOOD_COLORS = 8;
 export const bodyRadius = (mass: number) => Math.min(42, 9 + Math.sqrt(mass) * 0.75);
 export const bodyLength = (mass: number) => Math.min(5200, 70 + mass * 4.2);
 /** Wendigkeit in rad/s: Grosse Schlangen drehen träger. */
-export const turnRate = (mass: number) => 4.4 / (1 + mass / 900);
+export const turnRate = (mass: number) => 7.2 / (1 + mass / 1400);
 /** Sichtweite in Weltpunkten (Breite). */
 export const viewWidth = (r: number) => 950 + r * 22;
 
