@@ -170,6 +170,23 @@ export class Bot {
       }
       if (v.phase === 'roundEnd' && !this.passive) this.once(key, () => this.send({ type: 'ready' }));
     }
+    if (s.game.id === 'spion') {
+      const key = `${v.round}:${v.phase}:${v.clues?.length ?? 0}`;
+      if (v.phase === 'reveal' && v.me && !v.me.ready) this.once(key, () => this.send({ type: 'ready' }));
+      if (v.phase === 'clue' && v.turn === this.id) {
+        const pool = v.me?.word ? ['passt', 'kenn ich', 'typisch', 'gross', 'Schweiz', 'lecker', 'laut', 'alt'] : ['hmm', 'bekannt', 'eher gross', 'sicher', 'vielleicht'];
+        this.once(key, () => setTimeout(() => this.send({ type: 'clue', text: pool[Math.floor(Math.random() * pool.length)] }), 600 + Math.random() * 1500));
+      }
+      if (v.phase === 'vote' && !v.me?.vote && !this.passive) {
+        this.once(key, () => {
+          const others = v.players.filter((p: any) => p.id !== this.id);
+          const pick = others[Math.floor(Math.random() * others.length)];
+          if (pick) setTimeout(() => this.send({ type: 'vote', target: pick.id }), 800 + Math.random() * 2000);
+        });
+      }
+      if (v.phase === 'guess' && v.options) this.once(key, () => this.send({ type: 'guess', word: v.options[Math.floor(Math.random() * v.options.length)] }));
+      return;
+    }
     if (s.game.id === 'werwolf') {
       const me = v.me;
       if (!me) return;

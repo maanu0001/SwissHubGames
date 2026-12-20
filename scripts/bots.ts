@@ -31,7 +31,7 @@ async function runRoom(n: number) {
   }
   await host.until((s) => s.players.length === BOTS && s.players.every((p) => p.connected));
 
-  const games = (ONLY ? ONLY.split(',') : ['zack', 'tipp-rennen', 'gumpi', 'turmli', 'schlaengle', 'quizle', 'fondue', 'chribble', 'stadt-land-fluss', 'werwolf']) as string[];
+  const games = (ONLY ? ONLY.split(',') : ['spion', 'zack', 'tipp-rennen', 'schlaengle', 'quizle', 'fondue', 'chribble', 'stadt-land-fluss', 'werwolf']) as string[];
   for (const gameId of games) {
     const t0 = Date.now();
     host.socket.emit('lobby:select', { gameId });
@@ -43,6 +43,7 @@ async function runRoom(n: number) {
     if (gameId === 'zack') host.socket.emit('lobby:settings', { settings: { rounds: 5 } });
     if (gameId === 'tipp-rennen') host.socket.emit('lobby:settings', { settings: { rounds: 1, seconds: 30 } });
     if (gameId === 'gumpi' || gameId === 'turmli' || gameId === 'schlaengle') host.socket.emit('lobby:settings', { settings: { minutes: 1 } });
+    if (gameId === 'spion') host.socket.emit('lobby:settings', { settings: { rounds: 1, clueSeconds: 10, voteSeconds: 30 } });
     if (gameId === 'quizle') host.socket.emit('lobby:settings', { settings: { count: 5, seconds: 8 } });
     await new Promise((r) => setTimeout(r, 200));
     await ack((cb) => host.socket.emit('lobby:start', cb));

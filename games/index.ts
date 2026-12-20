@@ -17,8 +17,10 @@ import gumpi from './gumpi/server.ts';
 import schlaengle from './schlaengle/server.ts';
 import tippRennen from './tipp-rennen/server.ts';
 import turmli from './turmli/server.ts';
+import spion from './spion/server.ts';
 
 export const GAMES: GameModule[] = [
+  spion,
   chribble,
   fondue,
   schlaengle,
