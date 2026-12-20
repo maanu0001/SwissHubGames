@@ -2,20 +2,21 @@
 
 Partyspiele und Arcade-Games im Browser – kurz allein oder einen ganzen Abend mit Freunden. Der Host teilt einen Code, alle treten im Browser bei, und aus dem **Magazin** wählt der Host ein Spiel nach dem anderen – ohne neue Links, ohne Konto, gratis. Gestaltet nach dem SwissHub-Designsystem von [swisshub.gg](https://swisshub.gg).
 
-Aktuell im Magazin:
+Aktuell im Magazin (im Adminbereich ein- und ausschaltbar):
 
 | Spiel | Spieler | Dauer | Besonderes |
 | --- | --- | --- | --- |
+| Spion | 3–16 | ca. 15 Min. | Alle kennen das geheime Wort, nur der Spion nicht (à la Imposter): Hinweise reihum, abstimmen, der erwischte Spion darf noch raten |
 | Chribble | 2–16 | ca. 15 Min. | Zeichnen und Raten (à la Skribbl): Stift, Füllen, Radierer, Rückgängig; Buchstaben-Tipps; «knapp daneben»; eigene Begriffe |
-| Fondue.io | 1–24 | ca. 4 Min. | Echtzeit-Arena (à la Agar.io): Käsekugeln fressen Brot und einander; Schwung; Käse-Bots |
+| Fondue.io | 1–24 | ca. 4 Min. | Echtzeit-Arena (à la Agar.io): flüssiger Käse frisst Brot und einander; Leertaste teilt dich (bis 16 Teile), die Teile fliessen wieder zusammen; Käse-Bots |
+| Schlängle | 1–16 | ca. 3 Min. | Schlangen-Arena (à la Slither.io): folgt frei der Maus, Klick oder Leertaste für Schub, wer crasht, zerfällt zu Punkten; Bots |
+| Zack! | 1–24 | ca. 3 Min. | Reaktionsduell: grün, Murmeli oder Zahl – mit Finten; Millisekunden-Bestzeit |
 | Quizle | 1–24 | ca. 8 Min. | Schnellquiz (à la Kahoot): vier Farben, Tempo-Punkte, Serien; Schweiz, Gaming, Essen, Allgemeinwissen |
+| Tipp-Rennen | 1–16 | ca. 5 Min. | Tipp-Wettrennen (à la TypeRacer): Schweizer Sätze, Autos auf der Strasse, WPM |
 | Stadt-Land-Fluss | 2–16 | ca. 15 Min. | eigene Kategorien, Schweizer Extras, Abstimmung über Antworten |
 | Werwölfeln | 6–18 | ca. 25 Min. | Werwolf, Dorf, Seherin, Hexe; Rudel- und Geister-Chat; App ersetzt den Spielleiter |
-| Schlängle | 1–16 | ca. 3 Min. | Snake-Arena für alle (à la Slither.io): Futter, Respawn, Bots, Steuerkreuz auf dem Handy |
-| Gumpi | 1–24 | ca. 3 Min. | Ein-Tipp-Arcade (à la Flappy Bird): Murmeli durch Slalomstangen, Geister der anderen, unbegrenzt Versuche |
-| Turmli | 1–24 | ca. 3 Min. | Stapeln (à la Stack): Perfekt-Kombos, Live-Skyline aller Türme, unbegrenzt Versuche |
-| Zack! | 1–24 | ca. 3 Min. | Reaktionsduell: grün, Murmeli oder Zahl – mit Finten; Millisekunden-Bestzeit |
-| Tipp-Rennen | 1–16 | ca. 5 Min. | Tipp-Wettrennen (à la TypeRacer): Schweizer Sätze, Autos auf der Strasse, WPM |
+
+Ausgeschaltet, aber noch im Code (im Adminbereich wieder einschaltbar): **Gumpi** (Ein-Tipp-Arcade à la Flappy Bird) und **Turmli** (Stapeln à la Stack).
 
 Spiele, die allein gehen, haben auf der Startseite **Sofort spielen**: ein eigener Raum startet direkt, Freunde kommen per Code dazu.
 
@@ -49,7 +50,8 @@ npx tsx scripts/bots.ts --rooms 20 --bots 10   # Lasttest (Server mit ROOM_CREAT
 
 ```text
 apps/
-  server/        Kern: Räume, Lobby, Wiederverbinden, Timer, Chat, Scoreboard (Express + Socket.io)
+  server/        Kern: Räume, Lobby, Wiederverbinden, Timer, Chat, Scoreboard (Express + Socket.io),
+                 Discord-Anmeldung (auth.ts), Adminbereich (admin.ts), Speicher (store.ts)
   web/           Client: Start, Lobby/Magazin, Spielrahmen, Resultate (React + Vite)
 packages/
   shared/        GameModule-Schnittstelle, Protokoll, Textfilter
@@ -77,7 +79,7 @@ scripts/         Bots für Tests und Lasttests
 4. In `games/index.ts` und `games/client.ts` eintragen.
 5. Tests mit `games/test-utils.ts` schreiben (`harness()` spult Timer von Hand vor).
 
-Echtzeit-Spiele (Bewegung, Zeichnen) setzen zusätzlich `tickMs`, `onTick`, `onInput` und `frame`: Eingaben kommen über `input(...)` mit eigenem Rate-Limit, und `frame()` liefert pro Takt nur das Nötige an jeden Browser, ohne die ganze Raumansicht neu zu senden. Beispiele: `games/fondue`, `games/schlaengle` und `games/chribble`. `frame()` wird pro Browser aufgerufen – was «nur einmal pro Takt» gelten soll, setzt `onTick` (siehe `sendNow` in `games/gumpi`).
+Echtzeit-Spiele (Bewegung, Zeichnen) setzen zusätzlich `tickMs`, `onTick`, `onInput` und `frame`: Eingaben kommen über `input(...)` mit eigenem Rate-Limit, und `frame()` liefert pro Takt nur das Nötige an jeden Browser, ohne die ganze Raumansicht neu zu senden. Beispiele: `games/fondue`, `games/schlaengle` und `games/chribble`. `frame()` wird pro Browser aufgerufen – was «nur einmal pro Takt» gelten soll, setzt `onTick` (siehe `sendNow` in `games/gumpi`). Eingaben über `input(...)` dürfen unterwegs verloren gehen: Einmalige Tastendrücke (z. B. Teilen in Fondue.io) gehen darum als Aktion über `send(...)`, Dauerzustände (Schub in Schlängle) werden regelmässig wiederholt.
 
 Entfernen: Eintrag löschen oder `meta.enabled = false`. Timer, Abstimmungen, Chat-Kanäle und das Abend-Scoreboard stellt der Kern – ein Spiel meldet nur Rohpunkte, der Kern rechnet sie nach Rang in Abendpunkte um (Platz 1 = 10).
 
@@ -94,6 +96,27 @@ Jedes Spiel bringt ein Musikrezept und Effekte mit (`music` und `sfx` in `client
 | `games/sounds/<effekt>.mp3` | Effekte des Kerns: `join`, `leave`, `start`, `fanfare`, `tick`, `urgent`, `pop`, `click` |
 
 Erlaubt sind `.mp3`, `.ogg`, `.wav` und `.m4a`. Achte bei fremder Musik auf die Lizenz. Ton und Musik lassen sich im Raum oben rechts regeln oder stumm schalten; die Wahl bleibt im Browser gespeichert.
+
+## Discord-Anmeldung und Adminbereich
+
+Die Anmeldung ist **freiwillig**: Ohne Konto läuft alles wie bisher, es wird nur nichts gespeichert. Wer sich mit Discord anmeldet, sammelt Statistik (gespielte Runden, Siege, Rekorde, Abendpunkte pro Spiel) und sieht sie unter `/profil`. Dort lässt sie sich auch wieder löschen.
+
+Adminrechte hat, wer auf dem SwissHub-Discord eine der Rollen in `ADMIN_ROLE_IDS` trägt (Standard: `1019201276451500092` und `1281277127383056445`). Die Rollen werden bei jeder Anmeldung geprüft; Adminrechte gelten danach 12 Stunden (`ADMIN_SESSION_HOURS`). Der Adminbereich unter `/admin` kann:
+
+- Spiele ein- und ausschalten (wirkt sofort auf Startseite und Lobbys)
+- alle Räume live sehen, mit Spielern und IP; Personen entfernen oder sperren (IP und, falls angemeldet, Discord-Konto; 1 Stunde bis für immer)
+- Sperren ansehen und aufheben, IPs auch von Hand sperren
+- einen Hinweis oben auf der Startseite setzen und Nachrichten in alle Räume schicken
+- Wartungsmodus: keine neuen Räume, laufende spielen weiter (praktisch vor einem Update)
+- Bestenliste der angemeldeten Spieler, Statistik einzelner Konten löschen, Protokoll aller Admin-Aktionen
+
+Einrichten:
+
+1. Auf <https://discord.com/developers/applications> eine App anlegen. Unter **OAuth2** die Redirect-URL `https://games.swisshub.gg/auth/discord/callback` eintragen, Client-ID und Client-Secret kopieren.
+2. `.env.example` nach `.env` kopieren und ausfüllen (`PUBLIC_URL`, `DISCORD_CLIENT_ID`, `DISCORD_CLIENT_SECRET`, `DISCORD_GUILD_ID`, `SESSION_SECRET`).
+3. Neu starten. Im Log steht dann «Discord-Anmeldung aktiv».
+
+Einstellungen, Sperren und Statistik liegen als JSON im Ordner `DATA_DIR` (Docker: Volume `swisshub-games-data`). Backup: `docker compose cp gamenight:/app/data ./backup-data`.
 
 ## Betrieb
 
@@ -116,6 +139,9 @@ games.swisshub.gg {
 | `MAX_ROOMS` | 500 | Obergrenze gleichzeitiger Räume |
 | `ROOM_CREATE_LIMIT` | 6 | neue Räume pro IP (danach einer pro 100 s) |
 | `JOIN_LIMIT` | 20 | Beitrittsversuche pro IP und Minute |
+| `DATA_DIR` | `data` | Ordner für Einstellungen, Sperren und Statistik |
+| `PUBLIC_URL`, `DISCORD_CLIENT_ID`, `DISCORD_CLIENT_SECRET`, `DISCORD_GUILD_ID`, `SESSION_SECRET` | – | Discord-Anmeldung und Adminbereich (siehe oben) |
+| `ADMIN_ROLE_IDS` | SwissHub-Admin-Rollen | Discord-Rollen mit Adminrechten, Komma-getrennt |
 
 `GET /health` liefert Räume, verbundene Spieler und Laufzeit – für Uptime Kuma o. ä.
 
@@ -124,7 +150,8 @@ games.swisshub.gg {
 - Jede Eingabe wird auf dem Server geprüft und begrenzt; Namen und Chat laufen durch einen Wortfilter und werden nie als HTML eingefügt.
 - Rate-Limits pro Verbindung (Aktionen, Chat) und pro IP (Räume, Beitritte).
 - Raumcodes ohne verwechselbare Zeichen (0/O, 1/I/L), fünf Stellen.
-- Keine Konten, keine Cookies, keine Tracker. Im Browser liegt nur ein Sitzungs-Token (localStorage), damit ein Reload an den gleichen Platz führt.
+- Konto freiwillig, keine Tracker. Im Browser liegt ein Sitzungs-Token (localStorage), damit ein Reload an den gleichen Platz führt. Wer sich mit Discord anmeldet, bekommt zusätzlich ein signiertes, HttpOnly-Cookie; gespeichert werden nur Discord-ID, Name, Bild und Spielergebnisse.
+- Admin-Aktionen brauchen die Discord-Rolle, einen Schutz-Header gegen fremde Seiten (CSRF) und werden protokolliert. Gesperrte IPs und Konten kommen nicht mehr in Räume.
 - Chat und Spielverläufe bleiben nur im Arbeitsspeicher. Räume ohne verbundene Spieler verschwinden nach 10 Minuten.
 
 Für den öffentlichen Betrieb fehlen noch Impressum und Datenschutzerklärung auf der Startseite.

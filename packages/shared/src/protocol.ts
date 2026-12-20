@@ -122,6 +122,18 @@ export interface ServerToClient {
   'notice': (payload: { text: string; tone?: 'info' | 'warn' }) => void;
   /** Echtzeit-Daten des laufenden Spiels. */
   'game:frame': (payload: { gameId: string; frame: unknown }) => void;
+  /** Gesperrt: Verbindung wird getrennt. */
+  'blocked': (payload: { reason: string }) => void;
+}
+
+/** Antwort auf GET /api/catalog. */
+export interface PublicInfo {
+  /** IDs der eingeschalteten Spiele (Adminbereich). */
+  enabled: string[];
+  announcement: string;
+  maintenance: boolean;
+  /** Discord-Anmeldung eingerichtet? */
+  login: boolean;
 }
 
 /** Abendpunkte nach Rang: Platz 1 = 10 Punkte. */

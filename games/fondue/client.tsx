@@ -633,9 +633,12 @@ function Cover() {
           </radialGradient>
         </defs>
         <rect width="300" height="160" fill="url(#fdc-bg)" />
-        <circle className="fd-cover-big" cx="150" cy="88" r="52" fill="url(#fdc-a)" stroke="#b9822c" strokeWidth="4" />
-        <circle cx="132" cy="70" r="8" fill="rgb(0 0 0 / 0.12)" />
-        <circle cx="172" cy="104" r="6" fill="rgb(0 0 0 / 0.12)" />
+        <g className="fd-cover-big">
+          <path d="M150 34 C 182 33, 204 58, 203 88 C 204 112, 190 130, 176 136 C 172 150, 166 156, 162 141 C 156 143, 146 143, 140 141 C 136 158, 128 160, 126 139 C 108 132, 96 114, 97 88 C 97 58, 120 35, 150 34 Z" fill="url(#fdc-a)" stroke="#b9822c" strokeWidth="4" />
+          <ellipse cx="128" cy="58" rx="16" ry="7" fill="rgb(255 255 255 / 0.35)" transform="rotate(-25 128 58)" />
+          <circle cx="132" cy="80" r="8" fill="rgb(0 0 0 / 0.12)" />
+          <circle cx="172" cy="104" r="6" fill="rgb(0 0 0 / 0.12)" />
+        </g>
         <circle className="fd-cover-flee" cx="240" cy="48" r="20" fill="url(#fdc-b)" stroke="#a3262a" strokeWidth="3" />
         <circle className="fd-cover-flee b" cx="60" cy="120" r="14" fill="#4ea8ff" stroke="#2b6aa8" strokeWidth="3" />
         {[[40, 40], [90, 30], [220, 120], [260, 100], [200, 30], [30, 80], [100, 140], [250, 145]].map(([x, y], i) => (

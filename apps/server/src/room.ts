@@ -33,6 +33,16 @@ export interface PlayerRecord {
   score: number;
   joinedAt: number;
   graceTimer: NodeJS.Timeout | null;
+  /** Letzte bekannte IP (für den Adminbereich und Sperren). */
+  ip?: string;
+  /** Mit Discord angemeldet: Statistik wird gespeichert. */
+  userId?: string | null;
+}
+
+/** Wer beitritt – zusätzlich zu Name, Avatar und Farbe. */
+export interface JoinMeta {
+  ip?: string;
+  userId?: string | null;
 }
 
 interface ActiveGame {
@@ -54,6 +64,8 @@ export interface RoomHooks {
   removed(room: Room, player: PlayerRecord, reason: string): void;
   /** Echtzeit-Takt: Frames an alle senden. */
   frame?(room: Room): void;
+  /** Ein Spiel ist zu Ende (für die Statistik). */
+  finished?(room: Room, result: RoundResult): void;
 }
 
 const fail = (error: string): RoomError => ({ ok: false, error });
@@ -108,7 +120,7 @@ export class Room {
     return PLAYER_COLORS.find((c) => !used.has(c)) ?? PLAYER_COLORS[this.players.size % PLAYER_COLORS.length];
   }
 
-  addPlayer(rawName: string, avatar?: unknown, color?: unknown): RoomOk<{ player: PlayerRecord }> | RoomError {
+  addPlayer(rawName: string, avatar?: unknown, color?: unknown, meta: JoinMeta = {}): RoomOk<{ player: PlayerRecord }> | RoomError {
     if (this.players.size >= LIMITS.playersPerRoom) return fail('Dieser Raum ist voll.');
     const name = this.uniqueName(rawName);
     if (!name) return fail('Bitte gib einen Namen ein.');
@@ -125,6 +137,8 @@ export class Room {
       score: 0,
       joinedAt: Date.now(),
       graceTimer: null,
+      ip: meta.ip,
+      userId: meta.userId ?? null,
     };
     this.players.set(player.id, player);
     if (!this.hostId) this.hostId = player.id;
@@ -550,6 +564,11 @@ export class Room {
     this.lastResult = { gameId: game.module.meta.id, gameName: game.module.meta.name, rows };
     this.history.push({ gameId: game.module.meta.id, gameName: game.module.meta.name });
     this.phase = 'results';
+    try {
+      this.hooks.finished?.(this, this.lastResult);
+    } catch (error) {
+      console.error(`[room ${this.code}] Statistik-Fehler:`, error);
+    }
   }
 
   // ------------------------------------------------------------------

@@ -1,6 +1,7 @@
 import { randomInt } from 'node:crypto';
 import type { GameModule, PlayerId } from '../../../packages/shared/src/game-sdk.ts';
 import { ROOM_CODE_ALPHABET, ROOM_CODE_LENGTH } from '../../../packages/shared/src/protocol.ts';
+import type { RoundResult } from '../../../packages/shared/src/protocol.ts';
 import { Room, type PlayerRecord } from './room.ts';
 
 export const MAX_ROOMS = Number(process.env.MAX_ROOMS ?? 500);
@@ -11,6 +12,7 @@ interface Output {
   broadcast(room: Room): void;
   removed(room: Room, player: PlayerRecord, reason: string): void;
   frame(room: Room): void;
+  finished?(room: Room, result: RoundResult): void;
 }
 
 export class RoomRegistry {
@@ -39,6 +41,10 @@ export class RoomRegistry {
     return this.rooms.get(code);
   }
 
+  all() {
+    return [...this.rooms.values()];
+  }
+
   create(): Room | null {
     if (this.rooms.size >= MAX_ROOMS) return null;
     let code = '';
@@ -49,6 +55,7 @@ export class RoomRegistry {
       changed: (r) => this.schedule(r),
       removed: (r, player, reason) => this.out.removed(r, player, reason),
       frame: (r) => this.out.frame(r),
+      finished: (r, result) => this.out.finished?.(r, result),
     });
     this.rooms.set(code, room);
     return room;

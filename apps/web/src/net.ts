@@ -143,6 +143,14 @@ socket.on('room:closed', ({ reason }) => {
   history.replaceState(null, '', '/');
 });
 socket.on('notice', ({ text, tone }) => notify(text, tone));
+socket.on('blocked', ({ reason }) => {
+  saveSession(null);
+  saveLastRoom(null);
+  // Nicht endlos neu verbinden – die Sperre gilt ja weiter.
+  socket.io.opts.reconnection = false;
+  set({ room: null, closed: reason, resuming: false });
+  if (location.pathname.startsWith('/r/')) history.replaceState(null, '', '/');
+});
 
 // ---------------------------------------------------------------------------
 // Echtzeit-Frames: eigener Kanal, damit nicht die ganze App neu zeichnet.
