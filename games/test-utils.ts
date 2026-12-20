@@ -25,7 +25,7 @@ export function harness<S>(module: GameModule<S>, count: number, settings = modu
       refreshes++;
     },
   };
-  const players: GamePlayer[] = Array.from({ length: count }, (_, i) => ({ id: `p${i + 1}`, name: `Spieler ${i + 1}`, color: '#fff', avatar: 'fuchs' }));
+  const players: GamePlayer[] = Array.from({ length: count }, (_, i) => ({ id: `p${i + 1}`, name: `Spieler ${i + 1}`, color: '#fff', avatar: 'noob' }));
   const state = module.setup(ctx, players, settings);
   const api = {
     ctx,

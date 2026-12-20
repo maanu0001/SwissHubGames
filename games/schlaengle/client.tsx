@@ -1,8 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
-import { avatarGlyph } from '../../packages/shared/src/avatars.ts';
 import type { GameClientModule, GameViewProps } from '../client-sdk.ts';
 import { sfx } from '../sound.ts';
-import { Avatar } from '../ui-kit.tsx';
+import { Avatar, drawAvatar } from '../ui-kit.tsx';
 import { BASE_SPEED, BOOST_MIN, BOOST_SPEED, turnRate, viewWidth } from './server.ts';
 import './schlaengle.css';
 
@@ -303,15 +302,8 @@ function Arena({ view, frames, input, playing }: { view: SView; frames: GameView
           g.fill();
         }
         // Avatar und Name über dem Kopf
-        const glyph = avatarGlyph(info.avatar);
         const fs = Math.max(11, Math.min(22, r * 0.9));
-        if (glyph) {
-          g.font = `${Math.round(fs * 1.1)}px "Apple Color Emoji","Segoe UI Emoji","Noto Color Emoji",sans-serif`;
-          g.textAlign = 'center';
-          g.textBaseline = 'middle';
-          g.fillStyle = '#fff';
-          g.fillText(glyph, hx, hy - r - fs * 1.9);
-        }
+        drawAvatar(g, info.avatar, hx, hy - r - fs * 2.3, fs * 2.4);
         g.font = `700 ${fs}px Inter, sans-serif`;
         g.textAlign = 'center';
         g.textBaseline = 'middle';

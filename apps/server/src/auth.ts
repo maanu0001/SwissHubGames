@@ -1,3 +1,4 @@
+import { isAvatar } from '../../../packages/shared/src/avatars.ts';
 import { createHmac, randomBytes, timingSafeEqual } from 'node:crypto';
 import type { Request, Response, Router } from 'express';
 import express from 'express';
@@ -155,6 +156,32 @@ export function authRouter(config: AuthConfig | null, store: Store): Router {
     if (!user) return res.json({ enabled: Boolean(config), user: null });
     const stats = store.user(user.id);
     res.json({ enabled: true, user: { id: user.id, name: user.name, avatar: user.avatar, admin: user.admin }, stats });
+  });
+
+  /** Eigenen Spiel-Avatar speichern (nur angemeldet). */
+  router.post('/api/me/avatar', express.json({ limit: '2kb' }), (req, res) => {
+    if (req.get('X-Requested-With') !== 'swisshub') return res.status(403).json({ ok: false });
+    const user = sessionFrom(req.headers.cookie, config);
+    if (!user) return res.status(401).json({ ok: false, error: 'Nicht angemeldet.' });
+    const look = (req.body as { avatar?: unknown } | undefined)?.avatar;
+    if (look !== null && !isAvatar(look)) return res.status(400).json({ ok: false, error: 'Diesen Avatar gibt es nicht.' });
+    if (!store.user(user.id)) store.touchUser(user.id, user.name, user.avatar);
+    store.setLook(user.id, look);
+    res.json({ ok: true });
+  });
+
+  /** Öffentliches Spielerprofil zum Teilen: /profil/<Discord-ID>. */
+  router.get('/api/profile/:id', (req, res) => {
+    const id = String(req.params.id);
+    res.setHeader('Cache-Control', 'no-store');
+    if (!/^\d{5,25}$/.test(id)) return res.status(404).json({ ok: false, error: 'Dieses Profil gibt es nicht.' });
+    const u = store.user(id);
+    if (!u) return res.status(404).json({ ok: false, error: 'Dieses Profil gibt es nicht.' });
+    res.json({
+      ok: true,
+      user: { id: u.id, name: u.name, avatar: u.avatar, look: u.look ?? null },
+      stats: { played: u.played, wins: u.wins, points: u.points, firstSeen: u.firstSeen, lastSeen: u.lastSeen, games: u.games, look: u.look ?? null },
+    });
   });
 
   router.get('/auth/discord', (req: Request, res: Response) => {

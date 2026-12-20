@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
-import { avatarGlyph } from '../../packages/shared/src/avatars.ts';
+import { drawAvatar } from '../ui-kit.tsx';
 import type { GameClientModule, GameViewProps } from '../client-sdk.ts';
 import { sfx } from '../sound.ts';
 import { Avatar } from '../ui-kit.tsx';
@@ -233,10 +233,12 @@ function Game({ view, me, send, input, frames, canPlay }: { view: GView; me: str
         const gx = BIRD_X + (cur.d - dist);
         if (gx < -30 || gx > W + 30) continue;
         g.globalAlpha = 0.38;
-        g.font = `30px ${EMOJI_FONT}`;
         g.textAlign = 'center';
         g.textBaseline = 'middle';
-        g.fillText(avatarGlyph(p.avatar) ?? '🐿️', gx, cur.y);
+        if (!drawAvatar(g, p.avatar, gx, cur.y, 36)) {
+          g.font = `30px ${EMOJI_FONT}`;
+          g.fillText('🐿️', gx, cur.y);
+        }
         g.font = '600 11px Inter, sans-serif';
         g.fillStyle = p.color;
         g.fillText(p.name, gx, cur.y - 26);

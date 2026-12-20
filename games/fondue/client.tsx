@@ -1,8 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
-import { avatarGlyph } from '../../packages/shared/src/avatars.ts';
 import type { GameClientModule, GameViewProps } from '../client-sdk.ts';
 import { sfx } from '../sound.ts';
-import { Avatar } from '../ui-kit.tsx';
+import { Avatar, drawAvatar } from '../ui-kit.tsx';
 import { radius, viewWidth } from './server.ts';
 import './fondue.css';
 
@@ -413,15 +412,7 @@ function Arena({ view, frames, input, action, playing, feedRef }: { view: Fondue
         const isLargest = !placed.has(s.owner) && ![...shown.values()].some((o) => o.owner === s.owner && o.m > s.m);
         if (isLargest) {
           placed.add(s.owner);
-          const glyph = avatarGlyph(info.avatar);
-          if (glyph && r > 9) {
-            g.font = `${Math.round(r * 0.85)}px "Apple Color Emoji","Segoe UI Emoji","Noto Color Emoji",sans-serif`;
-            g.textAlign = 'center';
-            g.textBaseline = 'middle';
-            // Farbige Emojis übernehmen die Deckkraft von fillStyle – also voll deckend.
-            g.fillStyle = '#fff';
-            g.fillText(glyph, x, y - (r > 34 ? r * 0.12 : 0));
-          }
+          if (r > 9) drawAvatar(g, info.avatar, x, y - (r > 34 ? r * 0.12 : 0), r * 1.05);
           if (r > 22) {
             const fs = Math.max(11, Math.min(26, r * 0.3));
             g.font = `700 ${fs}px Inter, sans-serif`;

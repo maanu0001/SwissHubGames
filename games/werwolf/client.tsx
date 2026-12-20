@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import { sfx } from '../sound.ts';
-import { avatarGlyph } from '../../packages/shared/src/avatars.ts';
+import { avatarUrl } from '../../packages/shared/src/avatars.ts';
 import type { GameClientModule, GameViewProps } from '../client-sdk.ts';
 import type { RoleId, RoleInfo } from './roles.ts';
 import './werwolf.css';
@@ -178,8 +178,8 @@ function PlayerToken({
       onClick={selectable ? onPick : undefined}
       aria-pressed={selectable ? selected : undefined}
     >
-      <span className={`ww-token-avatar${p.alive && avatarGlyph(p.avatar) ? ' glyph' : ''}`} style={{ ['--pc' as string]: p.alive ? p.color : undefined }}>
-        {p.alive ? (avatarGlyph(p.avatar) ?? p.name.slice(0, 1).toUpperCase()) : '✝'}
+      <span className={`ww-token-avatar${p.alive && avatarUrl(p.avatar) ? ' glyph' : ''}`} style={{ ['--pc' as string]: p.alive ? p.color : undefined }}>
+        {p.alive ? avatarUrl(p.avatar) ? <img src={avatarUrl(p.avatar)!} alt="" /> : p.name.slice(0, 1).toUpperCase() : '✝'}
       </span>
       <span className="ww-token-name">
         {p.name}

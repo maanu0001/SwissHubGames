@@ -1,9 +1,9 @@
 /** Kleine Bausteine, die Kern und Spiele teilen. */
 import { useEffect, useRef, useState } from 'react';
-import { avatarGlyph } from '../packages/shared/src/avatars.ts';
+import { avatarUrl } from '../packages/shared/src/avatars.ts';
 
 export function Avatar({ name, color, avatar, size }: { name: string; color: string; avatar?: string | null; size?: 'sm' | 'lg' | 'xl' }) {
-  const glyph = avatarGlyph(avatar);
+  const art = avatarUrl(avatar);
   const initials = name
     .split(/\s+/)
     .filter(Boolean)
@@ -12,8 +12,8 @@ export function Avatar({ name, color, avatar, size }: { name: string; color: str
     .join('')
     .toUpperCase();
   return (
-    <span className={`avatar${size ? ` avatar-${size}` : ''}${glyph ? ' avatar-glyph' : ''}`} style={{ ['--pc' as string]: color }} aria-hidden="true">
-      {glyph ?? (initials || '?')}
+    <span className={`avatar${size ? ` avatar-${size}` : ''}${art ? ' avatar-art' : ''}`} style={{ ['--pc' as string]: color }} aria-hidden="true">
+      {art ? <img src={art} alt="" draggable={false} /> : initials || '?'}
     </span>
   );
 }
@@ -111,4 +111,26 @@ export function Confetti({ colors = CONFETTI_COLORS, count = 140 }: { colors?: s
     return () => cancelAnimationFrame(raf);
   }, [colors, count]);
   return <canvas ref={ref} className="confetti" aria-hidden="true" />;
+}
+
+const IMAGES = new Map<string, HTMLImageElement>();
+/** Avatar-Bild für Canvas-Spiele; `null`, solange es noch lädt. */
+export function avatarImage(id: string | null | undefined): HTMLImageElement | null {
+  const url = avatarUrl(id);
+  if (!url) return null;
+  let img = IMAGES.get(url);
+  if (!img) {
+    img = new Image();
+    img.src = url;
+    IMAGES.set(url, img);
+  }
+  return img.complete && img.naturalWidth > 0 ? img : null;
+}
+
+/** Avatar rund auf Canvas malen (Mitte x, y; Grösse = Durchmesser). */
+export function drawAvatar(g: CanvasRenderingContext2D, id: string | null | undefined, x: number, y: number, size: number) {
+  const img = avatarImage(id);
+  if (!img) return false;
+  g.drawImage(img, x - size / 2, y - size / 2, size, size);
+  return true;
 }
