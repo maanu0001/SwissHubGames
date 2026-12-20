@@ -195,7 +195,7 @@ function drawEyes(eyes: number, body: number, skin: string): string {
           const r = i % 2 ? 4.5 : 11;
           pts.push(`${(x + Math.cos(a) * r).toFixed(1)},${(y + Math.sin(a) * r).toFixed(1)}`);
         }
-        return `<polygon points="${pts.join(' ')}" fill="#facc15" ${OUT} stroke-width="2.6"/>`;
+        return `<polygon points="${pts.join(' ')}" fill="#facc15" stroke="${INK}" stroke-width="2.6" stroke-linejoin="round"/>`;
       };
       return star(L) + star(R);
     }
@@ -227,7 +227,7 @@ function drawMouth(mouth: number, body: number, skin: string): string {
       return `<path d="M50 ${y - 3} C44 ${y - 8} 34 ${y - 6} 30 ${y + 2} C36 ${y - 1} 42 ${y + 2} 50 ${y} C58 ${y + 2} 64 ${y - 1} 70 ${y + 2} C66 ${y - 6} 56 ${y - 8} 50 ${y - 3} Z" fill="#3f2a14" stroke="${INK}" stroke-width="2" stroke-linejoin="round"/>
 <path d="M45 ${y + 5} Q50 ${y + 8} 55 ${y + 5}" fill="none" stroke="${INK}" stroke-width="2.6" stroke-linecap="round"/>`;
     case 8: // Kaugummi-Blase
-      return `<circle cx="55" cy="${y + 2}" r="11" fill="#f9a8d4" ${OUT} stroke-width="2.6"/><ellipse cx="51" cy="${y - 2}" rx="3.5" ry="2.2" fill="#fff" opacity=".8"/>`;
+      return `<circle cx="55" cy="${y + 2}" r="11" fill="#f9a8d4" stroke="${INK}" stroke-width="2.6"/><ellipse cx="51" cy="${y - 2}" rx="3.5" ry="2.2" fill="#fff" opacity=".8"/>`;
     case 9: // Goldzähne
       return `<path d="M34 ${y - 4} Q50 ${y + 14} 66 ${y - 4} Z" fill="#4c0519" ${OUT}/>
 <path d="M37 ${y - 3} H63 L61 ${y + 2} H39 Z" fill="#fbbf24" stroke="${INK}" stroke-width="1.4"/><path d="M44 ${y - 3} V${y + 2} M50 ${y - 3} V${y + 2} M56 ${y - 3} V${y + 2}" stroke="#92400e" stroke-width="1.2"/>

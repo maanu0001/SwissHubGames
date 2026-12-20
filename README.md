@@ -7,8 +7,11 @@ Aktuell im Magazin (im Adminbereich ein- und ausschaltbar):
 | Spiel | Spieler | Dauer | Besonderes |
 | --- | --- | --- | --- |
 | Spion | 3–16 | ca. 15 Min. | Alle kennen das geheime Wort, nur der Spion nicht (à la Imposter): Hinweise reihum, abstimmen, der erwischte Spion darf noch raten |
+| Schiffli versänke | 2 | ca. 10 Min. | Schiffe versenken eins gegen eins: Flotte aufstellen (Zufall oder von Hand), Treffer = nochmals; Spezial-Modus mit Energie für Radar, Doppelschuss, Torpedo und Bombe plus versteckten Minen |
+| Schach | 2 | ca. 15 Min. | Wie auf chess.com: Klick oder Drag-and-drop, Vorauszug, Pfeile und Markierungen, Zugliste in SAN, Uhr mit Inkrement, Remis anbieten, Aufgeben; alle Regeln inkl. Remis-Regeln |
+| Ludo | 1–4 | ca. 20 Min. | Wie Ludo King: mit einer 6 raus, schlagen und ins Ziel = nochmals würfeln, sichere Sterne; freie Plätze übernehmen Bots |
 | Chribble | 2–16 | ca. 15 Min. | Zeichnen und Raten (à la Skribbl): Stift, Füllen, Radierer, Rückgängig; Buchstaben-Tipps; «knapp daneben»; eigene Begriffe |
-| Fondue.io | 1–24 | ca. 4 Min. | Echtzeit-Arena (à la Agar.io): flüssiger Käse frisst Brot und einander; Leertaste teilt dich (bis 16 Teile), die Teile fliessen wieder zusammen; Käse-Bots |
+| Fondue.io | 1–24 | ca. 4 Min. | Echtzeit-Arena (à la Agar.io): flüssiger Käse frisst Brot und einander; Leertaste teilt dich (bis 16 Teile), W spuckt Käse aus (füttern), die Teile fliessen wieder zusammen; Käse-Bots |
 | Schlängle | 1–16 | ca. 3 Min. | Schlangen-Arena (à la Slither.io): folgt frei der Maus, Klick oder Leertaste für Schub, wer crasht, zerfällt zu Punkten; Bots |
 | Zack! | 1–24 | ca. 3 Min. | Reaktionsduell: grün, Murmeli oder Zahl – mit Finten; Millisekunden-Bestzeit |
 | Quizle | 1–24 | ca. 8 Min. | Schnellquiz (à la Kahoot): vier Farben, Tempo-Punkte, Serien; Schweiz, Gaming, Essen, Allgemeinwissen |
@@ -20,7 +23,7 @@ Ausgeschaltet, aber noch im Code (im Adminbereich wieder einschaltbar): **Gumpi*
 
 Spiele, die allein gehen, haben auf der Startseite **Sofort spielen**: ein eigener Raum startet direkt, Freunde kommen per Code dazu.
 
-Dazu für alle: **Avatare** (32 Motive und 12 Farben, auf der Startseite oder per Klick auf den eigenen Avatar im Raum), **Musik und Effekte** pro Spiel mit Reglern oben rechts, und **Verlassen und wieder beitreten**: Wer eine laufende Runde verlässt, behält den Platz und sieht auf der Startseite «Du warst in einer laufenden Runde – wieder beitreten». Auch nach dem Spiel kommt man mit den Abendpunkten zurück, solange der Raum besteht.
+Dazu für alle: **Avatare** (32 freche Gamer-Figuren als SVG und 12 Farben, auf der Startseite oder per Klick auf den eigenen Avatar im Raum; mit Discord-Konto baut man sich unter `/profil` aus Kopf, Farbe, Augen, Mund, Hut und Extra einen eigenen), **Musik und Effekte** pro Spiel mit Reglern oben rechts, und **Verlassen und wieder beitreten**: Wer eine laufende Runde verlässt, behält den Platz und sieht auf der Startseite «Du warst in einer laufenden Runde – wieder beitreten». Auch nach dem Spiel kommt man mit den Abendpunkten zurück, solange der Raum besteht.
 
 ## Schnellstart
 
@@ -99,7 +102,7 @@ Erlaubt sind `.mp3`, `.ogg`, `.wav` und `.m4a`. Achte bei fremder Musik auf die 
 
 ## Discord-Anmeldung und Adminbereich
 
-Die Anmeldung ist **freiwillig**: Ohne Konto läuft alles wie bisher, es wird nur nichts gespeichert. Wer sich mit Discord anmeldet, sammelt Statistik (gespielte Runden, Siege, Rekorde, Abendpunkte pro Spiel) und sieht sie unter `/profil`. Dort lässt sie sich auch wieder löschen.
+Die Anmeldung ist **freiwillig**: Ohne Konto läuft alles wie bisher, es wird nur nichts gespeichert. Wer sich mit Discord anmeldet, sammelt Statistik (gespielte Runden, Siege, Rekorde, Abendpunkte pro Spiel) und sieht sie unter `/profil`. Dort lässt sie sich auch wieder löschen. Jedes Profil ist unter `/profil/<Discord-ID>` öffentlich teilbar (Knopf «Profil teilen»).
 
 Adminrechte hat, wer auf dem SwissHub-Discord eine der Rollen in `ADMIN_ROLE_IDS` trägt (Standard: `1019201276451500092` und `1281277127383056445`). Die Rollen werden bei jeder Anmeldung geprüft; Adminrechte gelten danach 12 Stunden (`ADMIN_SESSION_HOURS`). Der Adminbereich unter `/admin` kann:
 

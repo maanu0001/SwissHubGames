@@ -120,7 +120,7 @@ function Board({
     if (canPremove) {
       const pretend = { ...pos, turn: me, ep: -1 };
       // Vorauszüge dürfen auch auf eigene Figuren zielen (die könnten bis dann weg sein)
-      const board = pretend.board.map((pc) => (pc && pc[0] === me && pc !== pos.board[sel] ? '' : pc));
+      const board = pretend.board.map((pc, i) => (pc && pc[0] === me && pc[1] !== 'K' && i !== sel ? '' : pc));
       return legalMoves({ ...pretend, board }).filter((m) => m.from === sel).map((m) => m.to);
     }
     return [];

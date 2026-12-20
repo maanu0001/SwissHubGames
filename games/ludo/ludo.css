@@ -41,3 +41,8 @@
 .ld-cover svg { width: 100%; height: 100%; display: block; }
 .ld-cover-dice { animation: ld-cover-dice 3s ease-in-out infinite; transform-box: fill-box; }
 @keyframes ld-cover-dice { 0%, 100% { transform: translate(40px, 60px) rotate(-10deg); } 50% { transform: translate(40px, 50px) rotate(12deg); } }
+@media (max-width: 520px) {
+  .ld-dice { width: 2.4rem; height: 2.4rem; }
+  .ld-card { padding: 0.35rem 0.45rem; gap: 0.3rem; }
+  .ld-card-who small { display: none; }
+}

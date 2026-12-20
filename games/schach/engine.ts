@@ -121,7 +121,10 @@ export function attacked(board: Piece[], sq: number, by: Color): boolean {
 }
 
 export const kingSquare = (board: Piece[], c: Color) => board.indexOf(`${c}K`);
-export const inCheck = (p: Position, c: Color = p.turn) => attacked(p.board, kingSquare(p.board, c), other(c));
+export function inCheck(p: Position, c: Color = p.turn): boolean {
+  const k = kingSquare(p.board, c);
+  return k >= 0 && attacked(p.board, k, other(c));
+}
 
 function pseudoMoves(p: Position): Move[] {
   const out: Move[] = [];
