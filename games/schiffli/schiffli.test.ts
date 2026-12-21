@@ -63,6 +63,11 @@ describe('Schiffli versänke', () => {
     for (const sh of fleet) for (const c of shipCells(sh)) h.act(shooter, { type: 'shoot', x: c % SIZE, y: Math.floor(c / SIZE) });
     expect(h.state.phase).toBe('over');
     expect(h.state.winner).toBe(shooter);
+    // Letzte Explosion darf ausklingen, dann die Resultate
+    expect(schiffli.isOver(h.state)).toBe(false);
+    expect([...h.timers.keys()]).toEqual(['outro']);
+    h.tick();
+    expect(schiffli.isOver(h.state)).toBe(true);
     const res = schiffli.results(h.state);
     expect(res.find((r) => r.playerId === shooter)!.points).toBeGreaterThan(res.find((r) => r.playerId !== shooter)!.points);
   });

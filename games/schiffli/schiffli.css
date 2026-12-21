@@ -1,10 +1,12 @@
 /* Schiffli versänke – zwei Meere, eine Flotte */
-.sf { --sf: #0ea5e9; --sea: #0b3b57; --sea-deep: #062437; display: grid; gap: 1rem; }
+.sf { --sf: #0ea5e9; --sea: #0b3b57; --sea-deep: #062437; display: grid; gap: 1rem; position: relative; }
 
 .sf-status {
   padding: 0.7rem 1rem; border-radius: 0.8rem; background: var(--raised); border: 1px solid var(--line);
   font-size: 15px; text-align: center; transition: background 0.3s, border-color 0.3s;
 }
+.sf-status { animation: sf-status-in 0.35s cubic-bezier(0.3, 1.4, 0.5, 1) both; }
+@keyframes sf-status-in { 0% { opacity: 0; transform: translateY(-6px) scale(0.98); } }
 .sf-status.mine { background: color-mix(in srgb, var(--sf) 18%, var(--raised)); border-color: var(--sf); animation: sf-pulse 1.6s ease-in-out infinite; }
 @keyframes sf-pulse { 50% { box-shadow: 0 0 0 4px color-mix(in srgb, var(--sf) 25%, transparent); } }
 
@@ -66,7 +68,21 @@
 .sf-hull.grab:hover { filter: brightness(1.15); }
 .sf-hull.ghost { opacity: 0.65; background: linear-gradient(180deg, #86efac, #22c55e); border-style: dashed; }
 .sf-hull.ghost.bad { background: linear-gradient(180deg, #fca5a5, #ef4444); }
-.sf-hull.sunk { background: linear-gradient(180deg, #57534e, #1c1917); filter: saturate(0.4); }
+.sf-hull.sunk { filter: brightness(0.42) saturate(0.25) sepia(0.5); transform: rotate(-1.5deg) translateY(4%); }
+.sf-hull.sunk.fresh { animation: sf-sink 1.6s ease-in var(--d, 0ms) both; }
+.sf-hull.sunk.fresh.hidden { animation-name: sf-sink-reveal; }
+@keyframes sf-sink {
+  0% { filter: none; transform: none; }
+  15% { filter: brightness(1.8) saturate(1.4); transform: rotate(2deg); }
+  100% { filter: brightness(0.42) saturate(0.25) sepia(0.5); transform: rotate(-1.5deg) translateY(4%); }
+}
+@keyframes sf-sink-reveal {
+  0% { opacity: 0; filter: brightness(2); transform: translateY(-10%); }
+  15% { opacity: 1; filter: brightness(1.8) saturate(1.4); transform: rotate(2deg); }
+  100% { opacity: 1; filter: brightness(0.42) saturate(0.25) sepia(0.5); transform: rotate(-1.5deg) translateY(4%); }
+}
+.sf-hull.drop { animation: sf-drop 0.38s cubic-bezier(0.3, 1.5, 0.5, 1) both; }
+@keyframes sf-drop { 0% { opacity: 0; transform: translateY(-35%) scale(1.15); } 60% { opacity: 1; } }
 
 .sf-mark { z-index: 3; pointer-events: none; display: grid; place-items: center; }
 .sf-mark.o::before { content: ''; width: 24%; aspect-ratio: 1; border-radius: 99px; background: #e0f2fe; opacity: 0.75; }
@@ -74,10 +90,88 @@
 .sf-mark.x { position: relative; }
 .sf-mark.x::before { transform: rotate(45deg); }
 .sf-mark.x::after { transform: rotate(-45deg); }
-.sf-mark.fresh { animation: sf-boom 0.6s var(--ease) both; }
-.sf-mark.fresh.o { animation: sf-splash 0.6s var(--ease) both; }
+.sf-mark.fresh { animation: sf-mark-x 0.6s var(--ease) var(--d, 0ms) both; }
+.sf-mark.fresh.o { animation-name: sf-mark-o; }
+@keyframes sf-mark-x { 0% { opacity: 0; transform: scale(2.4); filter: brightness(2.5); } 1% { opacity: 1; } }
+@keyframes sf-mark-o { 0% { opacity: 0; transform: scale(0.2); } 50% { opacity: 1; transform: scale(1.5); } }
 @keyframes sf-boom { 0% { transform: scale(2.4); filter: brightness(2.5); } }
-@keyframes sf-splash { 0% { transform: scale(0.2); opacity: 0; } 50% { transform: scale(1.5); } }
+.sf-cell { transition: background-color 0.15s; }
+.sf-cell.last { transition-delay: var(--d, 0ms); }
+
+/* Brennende Treffer */
+.sf-fire { position: absolute; left: 50%; top: 50%; width: 70%; height: 80%; transform: translate(-50%, -62%); pointer-events: none; z-index: 1; }
+.sf-fire::before {
+  content: ''; position: absolute; inset: 15% 18% 0; border-radius: 50% 50% 45% 45% / 65% 65% 35% 35%;
+  background: radial-gradient(ellipse at 50% 75%, #fff7b0 0 15%, #fbbf24 35%, #f97316 60%, rgb(239 68 68 / 0) 72%);
+  transform-origin: 50% 90%; animation: sf-flicker 0.32s ease-in-out infinite alternate; mix-blend-mode: screen;
+}
+.sf-fire::after {
+  content: ''; position: absolute; left: 30%; top: -10%; width: 40%; aspect-ratio: 1; border-radius: 50%;
+  background: rgb(120 113 108 / 0.55); filter: blur(2px); animation: sf-smoke 1.6s ease-out infinite;
+}
+@keyframes sf-flicker { 0% { transform: scale(0.85, 0.95) rotate(-4deg); opacity: 0.85; } 100% { transform: scale(1.05, 1.12) rotate(4deg); opacity: 1; } }
+@keyframes sf-smoke { 0% { transform: translateY(40%) scale(0.5); opacity: 0.7; } 100% { transform: translate(30%, -140%) scale(1.6); opacity: 0; } }
+
+/* Geschoss, Einschlag, Torpedo */
+.sf-fx { position: relative; z-index: 6; pointer-events: none; }
+.sf-shell {
+  position: absolute; left: 50%; top: 50%; width: 34%; aspect-ratio: 1; margin: -17% 0 0 -17%; border-radius: 50%;
+  background: radial-gradient(circle at 35% 35%, #fff, #fde047 40%, #f97316 75%); box-shadow: 0 0 10px 3px rgb(253 224 71 / 0.7);
+  animation: sf-fall var(--fall) cubic-bezier(0.55, 0, 1, 0.6) var(--d, 0ms) both;
+}
+@keyframes sf-fall {
+  0% { opacity: 0; transform: translate(260%, -620%) scale(2.6); }
+  12% { opacity: 1; }
+  99% { opacity: 1; transform: translate(0, 0) scale(0.7); }
+  100% { opacity: 0; transform: translate(0, 0) scale(0.7); }
+}
+.sf-impact { position: absolute; left: 50%; top: 50%; width: 0; height: 0; }
+.sf-impact::before, .sf-impact::after, .sf-impact b { content: ''; position: absolute; border-radius: 50%; opacity: 0; animation-delay: calc(var(--fall) + var(--d, 0ms)); animation-fill-mode: both; }
+/* Explosion */
+.sf-impact.boom::before { width: 2.6em; height: 2.6em; margin: -1.3em 0 0 -1.3em; left: 0; top: 0; background: radial-gradient(circle, #fff 0 12%, #fde047 25%, #f97316 50%, rgb(220 38 38 / 0.6) 65%, transparent 72%); animation: sf-fireball 0.6s ease-out; }
+.sf-impact.boom::after { width: 3em; height: 3em; margin: -1.5em 0 0 -1.5em; border: 3px solid rgb(254 215 170 / 0.9); animation: sf-ring 0.55s ease-out; }
+.sf-impact.boom.big::before { width: 4.2em; height: 4.2em; margin: -2.1em 0 0 -2.1em; animation-duration: 0.9s; }
+.sf-impact.boom.big::after { width: 5em; height: 5em; margin: -2.5em 0 0 -2.5em; }
+.sf-impact.mine::before { width: 4.6em; height: 4.6em; margin: -2.3em 0 0 -2.3em; animation-duration: 1s; }
+.sf-impact.boom b { width: 0.35em; height: 0.35em; margin: -0.175em; background: #fde047; box-shadow: 0 0 6px #f97316; animation: sf-spark 0.6s cubic-bezier(0.2, 0.7, 0.4, 1); }
+@keyframes sf-fireball { 0% { opacity: 1; transform: scale(0.15); } 35% { opacity: 1; } 100% { opacity: 0; transform: scale(1.15); } }
+@keyframes sf-ring { 0% { opacity: 1; transform: scale(0.2); } 100% { opacity: 0; transform: scale(1.4); } }
+@keyframes sf-spark { 0% { opacity: 1; transform: rotate(var(--a)) translateX(0) scale(1.2); } 100% { opacity: 0; transform: rotate(var(--a)) translateX(2.2em) scale(0.3); } }
+/* Wasser */
+.sf-impact.splash::before { width: 2.4em; height: 2.4em; margin: -1.2em 0 0 -1.2em; border: 2px solid rgb(224 242 254 / 0.95); animation: sf-ring 0.7s ease-out; }
+.sf-impact.splash::after { width: 2.4em; height: 2.4em; margin: -1.2em 0 0 -1.2em; border: 2px solid rgb(125 211 252 / 0.8); animation: sf-ring 0.9s ease-out; }
+.sf-impact.splash b { width: 0.3em; height: 0.3em; margin: -0.15em; background: #e0f2fe; animation: sf-drop-fly 0.6s cubic-bezier(0.2, 0.6, 0.5, 1); }
+@keyframes sf-drop-fly {
+  0% { opacity: 1; transform: rotate(var(--a)) translateX(0); }
+  50% { opacity: 1; transform: rotate(var(--a)) translateX(0.9em) translateY(-0.2em); }
+  100% { opacity: 0; transform: rotate(var(--a)) translateX(1.3em); }
+}
+.sf-impact b:nth-child(1) { --a: -90deg; } .sf-impact b:nth-child(2) { --a: -30deg; } .sf-impact b:nth-child(3) { --a: 30deg; }
+.sf-impact b:nth-child(4) { --a: 90deg; } .sf-impact b:nth-child(5) { --a: 150deg; } .sf-impact b:nth-child(6) { --a: 210deg; }
+.sf-sea { font-size: clamp(12px, 2.6vw, 22px); }
+/* Alles am Einschlag wartet, bis das Geschoss unten ist */
+.sf-fx .sf-impact::before, .sf-fx .sf-impact::after, .sf-fx .sf-impact b { animation-delay: calc(var(--fall) + var(--d, 0ms)); animation-fill-mode: forwards; }
+.sf-fx .sf-impact.splash::after { animation-delay: calc(var(--fall) + var(--d, 0ms) + 120ms); }
+.sf-torpedo { position: relative; z-index: 6; pointer-events: none; }
+.sf-torpedo i {
+  position: absolute; top: 50%; left: 0; width: 1.4em; height: 0.42em; margin-top: -0.21em; border-radius: 99px;
+  background: linear-gradient(180deg, #e2e8f0, #475569); box-shadow: -1.2em 0 0.6em -0.1em rgb(224 242 254 / 0.7);
+  animation: sf-torp var(--t) linear both;
+}
+@keyframes sf-torp { 0% { left: -1.4em; opacity: 1; } 97% { opacity: 1; } 100% { left: calc(100% - 1.6em); opacity: 0; } }
+.sf-sea.shake { animation: sf-shake 0.5s ease-out var(--d, 0ms); }
+@keyframes sf-shake { 15% { transform: translate(-5px, 3px); } 35% { transform: translate(5px, -3px); } 55% { transform: translate(-3px, -2px); } 75% { transform: translate(2px, 2px); } }
+.sf-cell.open:hover::after {
+  content: ''; position: absolute; inset: 14%; border-radius: 50%; pointer-events: none;
+  border: 2px solid rgb(253 224 71 / 0.9); box-shadow: 0 0 8px rgb(253 224 71 / 0.6);
+  background: linear-gradient(rgb(253 224 71 / 0.9), rgb(253 224 71 / 0.9)) center / 2px 60% no-repeat, linear-gradient(rgb(253 224 71 / 0.9), rgb(253 224 71 / 0.9)) center / 60% 2px no-repeat;
+  animation: sf-reticle 0.25s ease-out both;
+}
+.sf-cell.open { position: relative; }
+@keyframes sf-reticle { 0% { transform: scale(1.6) rotate(45deg); opacity: 0; } }
+@media (prefers-reduced-motion: reduce) {
+  .sf-fire::before, .sf-fire::after, .sf-sea.shake, .sf-hull.drop { animation: none; }
+}
 
 .sf-mine { z-index: 2; pointer-events: none; display: grid; place-items: center; }
 .sf-mine::before { content: '✹'; font-size: clamp(0.8rem, 2.5vw, 1.3rem); color: #fb923c; opacity: 0.7; }

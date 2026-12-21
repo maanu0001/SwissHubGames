@@ -1,7 +1,8 @@
 import { describe, expect, it } from 'vitest';
 import { harness } from '../test-utils.ts';
 import schach from './server.ts';
-import { applyMove, findMove, insufficientMaterial, parseFen, san, sqFromName } from './engine.ts';
+import { START_FEN, applyMove, findMove, insufficientMaterial, parseFen, san, sqFromName } from './engine.ts';
+import { diffMoves } from './motion.ts';
 
 const sq = sqFromName;
 function play(h: ReturnType<typeof harness<any>>, moves: string[]) {
@@ -18,6 +19,11 @@ describe('Schach', () => {
     play(h, ['e2e4', 'e7e5', 'f1c4', 'b8c6', 'd1h5', 'g8f6', 'h5f7']);
     expect(h.state.moves.map((m: { san: string }) => m.san)).toEqual(['e4', 'e5', 'Bc4', 'Nc6', 'Qh5', 'Nf6', 'Qxf7#']);
     expect(h.state.outcome).toEqual({ result: 'checkmate', winner: 'w' });
+    // Matt bleibt kurz auf dem Brett stehen, dann kommen die Resultate
+    expect(schach.isOver(h.state)).toBe(false);
+    expect([...h.timers.keys()]).toEqual(['outro']);
+    h.tick();
+    expect(schach.isOver(h.state)).toBe(true);
     const res = schach.results(h.state);
     expect(res.find((r) => r.playerId === h.state.white)!.points).toBe(2);
   });
@@ -76,5 +82,25 @@ describe('Schach', () => {
     const g = harness(schach, 2, schach.defaultSettings);
     g.tick();
     expect(g.state.outcome).toEqual({ result: 'abandon', winner: 'b' });
+  });
+});
+
+describe('Schach: Animation der Züge', () => {
+  const board = (fen: string) => parseFen(fen).board;
+  it('erkennt Zug, Schlagen, Rochade und Umwandlung', () => {
+    const start = board(START_FEN);
+    const e4 = board('rnbqkbnr/pppppppp/8/8/4P3/8/PPPP1PPP/RNBQKBNR b KQkq e3 0 1');
+    expect(diffMoves(start, e4)).toEqual({ moves: [{ from: 52, to: 36 }], gone: [], jump: false });
+    // Rochade: König und Turm gleiten
+    const before = board('r3k2r/8/8/8/8/8/8/R3K2R w KQkq - 0 1');
+    const after = board('r3k2r/8/8/8/8/8/8/R4RK1 b kq - 1 1');
+    expect(diffMoves(before, after).moves).toEqual(expect.arrayContaining([{ from: 60, to: 62 }, { from: 63, to: 61 }]));
+    // Schlagen: geschlagene Figur verblasst
+    const cap = diffMoves(board('4k3/8/8/3p4/4P3/8/8/4K3 w - - 0 1'), board('4k3/8/8/3P4/8/8/8/4K3 b - - 0 1'));
+    expect(cap.moves).toEqual([{ from: 36, to: 27 }]);
+    expect(cap.gone).toEqual([{ sq: 27, pc: 'bP' }]);
+    // Umwandlung: Bauer gleitet und wird Dame
+    const promo = diffMoves(board('4k3/P7/8/8/8/8/8/4K3 w - - 0 1'), board('Q3k3/8/8/8/8/8/8/4K3 b - - 0 1'));
+    expect(promo.moves).toEqual([{ from: 8, to: 0 }]);
   });
 });

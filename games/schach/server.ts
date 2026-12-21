@@ -44,6 +44,8 @@ export interface ChessState {
   turnStarted: number;
   drawOffer: Color | null;
   outcome: Outcome | null;
+  /** Ende gezeigt, jetzt dürfen die Resultate kommen. */
+  outroDone: boolean;
   absent: PlayerId[];
 }
 
@@ -61,10 +63,14 @@ function armTimer(ctx: GameContext, s: ChessState) {
   else ctx.clearTimer('flag');
 }
 
+/** So lange bleibt das Brett nach dem Ende stehen (Matt-Animation), dann kommen die Resultate. */
+export const OUTRO_MS = 3500;
+
 function finish(ctx: GameContext, s: ChessState, o: Outcome) {
   s.outcome = o;
   s.drawOffer = null;
   ctx.clearTimer('flag');
+  ctx.setTimer('outro', OUTRO_MS);
 }
 
 const schach: GameModule<ChessState> = {
@@ -77,7 +83,7 @@ const schach: GameModule<ChessState> = {
     minPlayers: 2,
     maxPlayers: 2,
     durationMin: 15,
-    version: '1.0.0',
+    version: '1.1.0',
     enabled: true,
     accent: '#81b64c',
     tags: ['1 gegen 1', 'Strategie', 'Klassiker'],
@@ -118,6 +124,7 @@ const schach: GameModule<ChessState> = {
       turnStarted: ctx.now(),
       drawOffer: null,
       outcome: null,
+      outroDone: false,
       absent: [],
     };
     armTimer(ctx, s);
@@ -184,6 +191,10 @@ const schach: GameModule<ChessState> = {
   },
 
   onTimer(ctx, s, id) {
+    if (id === 'outro') {
+      s.outroDone = true;
+      return;
+    }
     if (id !== 'flag' || s.outcome) return;
     const pos = parseFen(s.fen);
     const me = pos.turn;
@@ -229,7 +240,7 @@ const schach: GameModule<ChessState> = {
   },
 
   isOver(s) {
-    return s.outcome !== null;
+    return s.outcome !== null && s.outroDone;
   },
   results(s) {
     const pts = (c: Color) => (!s.outcome ? 0 : s.outcome.winner === c ? 2 : s.outcome.winner === null ? 1 : 0);

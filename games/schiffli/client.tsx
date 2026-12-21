@@ -1,12 +1,25 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import type { GameClientModule, GameViewProps } from '../client-sdk.ts';
 import { sfx } from '../sound.ts';
-import { Avatar } from '../ui-kit.tsx';
+import { Avatar, Confetti } from '../ui-kit.tsx';
 import { FLEET, ITEMS, ITEM_IDS, SIZE, type ItemId, type Ship, randomFleet, shipCells, validPartial } from './server.ts';
 import './schiffli.css';
 
 const ID = 'schiffli';
 const COLS = 'ABCDEFGHIJ';
+/** Flugzeit eines Geschosses bis zum Einschlag. */
+const FALL_MS = 460;
+/** Ein Torpedo braucht so lange pro Feld. */
+const TORPEDO_MS = 70;
+
+interface Shot {
+  at: number;
+  side: 0 | 1;
+  cells: number[];
+  kind: 'shot' | 'bomb' | 'torpedo';
+  /** Zusätzliche Verzögerung je Feld (Torpedo läuft durch die Zeile). */
+  delays: Map<number, number>;
+}
 
 interface Board {
   id: string;
@@ -36,11 +49,11 @@ interface SView {
 }
 
 /** Ein Schiff als Rumpf über den Zellen. */
-function Hull({ ship, sunk, ghost, bad, onClick }: { ship: Ship; sunk?: boolean; ghost?: boolean; bad?: boolean; onClick?: () => void }) {
+function Hull({ ship, sunk, ghost, bad, onClick, drop, fresh, hidden, delay }: { ship: Ship; sunk?: boolean; ghost?: boolean; bad?: boolean; onClick?: () => void; drop?: boolean; fresh?: boolean; hidden?: boolean; delay?: number }) {
   return (
     <div
-      className={`sf-hull${ship.v ? ' v' : ''}${sunk ? ' sunk' : ''}${ghost ? ' ghost' : ''}${bad ? ' bad' : ''}${onClick ? ' grab' : ''}`}
-      style={{ gridColumn: `${ship.x + 1} / span ${ship.v ? 1 : ship.len}`, gridRow: `${ship.y + 1} / span ${ship.v ? ship.len : 1}` }}
+      className={`sf-hull${ship.v ? ' v' : ''}${sunk ? ' sunk' : ''}${ghost ? ' ghost' : ''}${bad ? ' bad' : ''}${onClick ? ' grab' : ''}${drop ? ' drop' : ''}${fresh ? ' fresh' : ''}${hidden ? ' hidden' : ''}`}
+      style={{ gridColumn: `${ship.x + 1} / span ${ship.v ? 1 : ship.len}`, gridRow: `${ship.y + 1} / span ${ship.v ? ship.len : 1}`, ['--d' as string]: `${delay ?? 0}ms` }}
       onClick={onClick}
     >
       {Array.from({ length: ship.len }, (_, i) => (
@@ -61,7 +74,11 @@ function Grid({
   active,
   label,
   children,
+  shot,
+  enemy,
 }: {
+  shot?: Shot | null;
+  enemy?: boolean;
   board: Board | null;
   showShips: boolean;
   ships: Ship[];
@@ -76,6 +93,18 @@ function Grid({
   const sunkCells = useMemo(() => new Set(board ? board.ships.filter((sh) => shipCells(sh).every((c) => board.shots[c] === 2)).flatMap(shipCells) : []), [board]);
   const aimSet = new Set(aim ?? []);
   const lastSet = new Set(last ?? []);
+  // Felder, die seit dem letzten Bild neu aufgedeckt wurden (z. B. Wasser rund um ein versenktes Schiff)
+  const prevShots = useRef(board?.shots);
+  const changed = useMemo(() => {
+    const before = prevShots.current;
+    prevShots.current = board?.shots;
+    const out = new Set<number>();
+    if (before && board) board.shots.forEach((v, c) => v !== before[c] && out.add(c));
+    return out;
+  }, [board?.shots.join('')]); // eslint-disable-line react-hooks/exhaustive-deps
+  const lastImpact = shot ? FALL_MS + Math.max(0, ...shot.delays.values()) : 0;
+  const delayOf = (c: number) => (shot ? (shot.delays.has(c) ? FALL_MS + shot.delays.get(c)! : lastImpact + 250 + (c % 4) * 60) : 0);
+  const shaking = shot && shot.cells.some((c) => board?.shots[c] === 2 || board?.shots[c] === 3);
   return (
     <div className={`sf-board${active ? ' active' : ''}`} aria-label={label}>
       <div className="sf-cols">
@@ -88,7 +117,12 @@ function Grid({
           <span key={i}>{i + 1}</span>
         ))}
       </div>
-      <div className="sf-sea" onPointerLeave={() => onHover?.(null)}>
+      <div
+        className={`sf-sea${shaking ? ' shake' : ''}`}
+        key={shaking ? `s${shot!.at}` : 'sea'}
+        style={{ ['--d' as string]: `${shot ? FALL_MS + Math.max(0, ...shot.delays.values()) : 0}ms` }}
+        onPointerLeave={() => onHover?.(null)}
+      >
         {Array.from({ length: SIZE * SIZE }, (_, c) => {
           const v = board?.shots[c] ?? 0;
           const x = c % SIZE;
@@ -101,7 +135,7 @@ function Grid({
               key={c}
               type="button"
               className={cls}
-              style={{ gridColumn: x + 1, gridRow: y + 1 }}
+              style={{ gridColumn: x + 1, gridRow: y + 1, ['--d' as string]: lastSet.has(c) ? `${delayOf(c)}ms` : undefined }}
               disabled={!onCell}
               aria-label={`${COLS[x]}${y + 1}`}
               onPointerEnter={() => onHover?.(c)}
@@ -109,7 +143,13 @@ function Grid({
             />
           );
         })}
-        {showShips && ships.map((sh, i) => <Hull key={`s${i}`} ship={sh} sunk={shipCells(sh).every((c) => board?.shots[c] === 2)} />)}
+        {showShips &&
+          ships.map((sh, i) => {
+            const cells = shipCells(sh);
+            const sunk = cells.every((c) => board?.shots[c] === 2);
+            const freshCells = shot ? cells.filter((c) => shot.cells.includes(c)) : [];
+            return <Hull key={`s${sh.x}-${sh.y}-${sh.v}`} ship={sh} sunk={sunk} fresh={sunk && freshCells.length > 0} hidden={enemy && sunk && freshCells.length > 0} delay={freshCells.length ? Math.max(...freshCells.map(delayOf)) : 0} />;
+          })}
         {board?.mines.map((m) => (
           <span key={`m${m}`} className={`sf-mine${board.shots[m] === 3 ? ' boom' : ''}`} style={{ gridColumn: (m % SIZE) + 1, gridRow: Math.floor(m / SIZE) + 1 }} />
         ))}
@@ -118,9 +158,50 @@ function Grid({
             <b>{s.n}</b>
           </span>
         ))}
-        {/* Schuss-Markierungen über den Schiffen */}
+        {/* Schuss-Markierungen über den Schiffen; Treffer brennen, bis das Schiff sinkt */}
         {board?.shots.map((v, c) =>
-          v === 2 || v === 1 ? <span key={`h${c}`} className={`sf-mark ${v === 2 ? 'x' : 'o'}${lastSet.has(c) ? ' fresh' : ''}`} style={{ gridColumn: (c % SIZE) + 1, gridRow: Math.floor(c / SIZE) + 1 }} /> : null,
+          v === 2 || v === 1 ? (
+            <span
+              key={`h${c}`}
+              className={`sf-mark ${v === 2 ? 'x' : 'o'}${(lastSet.has(c) || changed.has(c)) && shot ? ' fresh' : ''}${v === 2 && !sunkCells.has(c) ? ' burning' : ''}`}
+              style={{ gridColumn: (c % SIZE) + 1, gridRow: Math.floor(c / SIZE) + 1, ['--d' as string]: `${delayOf(c)}ms` }}
+            >
+              {v === 2 && !sunkCells.has(c) && <i className="sf-fire" />}
+            </span>
+          ) : null,
+        )}
+        {/* Geschoss und Einschlag */}
+        {shot?.cells.map((c) => {
+          const v = board?.shots[c] ?? 0;
+          const kind = v === 2 ? (sunkCells.has(c) ? 'boom big' : 'boom') : v === 3 ? 'boom mine' : 'splash';
+          const pos = { gridColumn: (c % SIZE) + 1, gridRow: Math.floor(c / SIZE) + 1 };
+          const d = shot.delays.get(c) ?? 0;
+          return (
+            <span key={`fx${shot.at}-${c}`} className="sf-fx" style={{ ...pos, ['--d' as string]: `${d}ms`, ['--fall' as string]: `${FALL_MS}ms` }}>
+              {shot.kind !== 'torpedo' && <i className="sf-shell" />}
+              <i className={`sf-impact ${kind}`}>
+                <b />
+                <b />
+                <b />
+                <b />
+                <b />
+                <b />
+              </i>
+            </span>
+          );
+        })}
+        {shot?.kind === 'torpedo' && shot.cells.length > 0 && (
+          <span
+            key={`tp${shot.at}`}
+            className="sf-torpedo"
+            style={{
+              gridRow: Math.floor(shot.cells[0] / SIZE) + 1,
+              gridColumn: `1 / span ${(shot.cells[shot.cells.length - 1] % SIZE) + 1}`,
+              ['--t' as string]: `${FALL_MS + (shot.delays.get(shot.cells[shot.cells.length - 1]) ?? 0)}ms`,
+            }}
+          >
+            <i />
+          </span>
         )}
         {children}
       </div>
@@ -157,7 +238,7 @@ function Placement({ view, send }: { view: SView; send: (a: unknown) => void }) 
       sfx('wrong', ID);
       return;
     }
-    sfx('thud', ID);
+    sfx('place', ID);
     placedIdx.current = [...placedIdx.current, pick];
     setShips([...ships, s]);
     const next = FLEET.map((_, i) => i).find((i) => !placedIdx.current.includes(i));
@@ -191,7 +272,7 @@ function Placement({ view, send }: { view: SView; send: (a: unknown) => void }) 
       <div className="sf-place-board">
         <Grid board={null} showShips={false} ships={[]} label="Deine Flotte aufstellen" onCell={mine.ready ? undefined : place} onHover={setHover}>
           {ships.map((sh, k) => (
-            <Hull key={k} ship={sh} onClick={mine.ready ? undefined : () => lift(k)} />
+            <Hull key={`${sh.x}-${sh.y}-${sh.v}-${sh.len}`} ship={sh} drop onClick={mine.ready ? undefined : () => lift(k)} />
           ))}
           {preview && !mine.ready && <Hull ship={preview} ghost bad={!previewOk} />}
         </Grid>
@@ -288,13 +369,45 @@ function View({ view, send, room }: GameViewProps<SView>) {
   const [hover, setHover] = useState<number | null>(null);
   const myTurn = view.phase === 'battle' && me >= 0 && view.turn === me;
   const lastLog = useRef(0);
+  const offset = useMemo(() => room.serverNow - Date.now(), [room.serverNow]);
 
-  // Töne für neue Ereignisse
+  // Neuer Schuss: Geschoss fliegen lassen, erst dann einschlagen
+  const [shot, setShot] = useState<Shot | null>(null);
+  const seenShot = useRef(view.last?.at ?? 0);
+  useEffect(() => {
+    const L = view.last;
+    if (!L || L.at === seenShot.current) return;
+    seenShot.current = L.at;
+    // Alte Schüsse (z. B. nach Neuladen) nicht nochmals abspielen
+    if (Date.now() + offset - L.at > 2500) return;
+    const fresh = view.log.filter((l) => l.id > lastLog.current);
+    const usedTorpedo = fresh.some((l) => l.tone === 'item' && l.text.includes('Torpedo'));
+    const usedBomb = fresh.some((l) => l.tone === 'item' && l.text.includes('Bombe'));
+    const kind: Shot['kind'] = usedTorpedo ? 'torpedo' : usedBomb ? 'bomb' : 'shot';
+    const delays = new Map<number, number>();
+    L.cells.forEach((c) => delays.set(c, kind === 'torpedo' ? (c % SIZE) * TORPEDO_MS : 0));
+    setShot({ at: L.at, side: L.side, cells: L.cells, kind, delays });
+    // Ton: Abschuss, dann Einschlag je Feld
+    const board = view.boards[L.side];
+    sfx(kind === 'torpedo' ? 'torpedo' : 'launch', ID);
+    const sunkNow = fresh.some((l) => l.tone === 'sunk');
+    let boomed = false;
+    for (const c of L.cells) {
+      const v = board.shots[c];
+      const delay = (FALL_MS + (delays.get(c) ?? 0)) / 1000;
+      if (v === 3) sfx('mine', ID, { delay });
+      else if (v === 2 && !boomed) {
+        boomed = true;
+        sfx(sunkNow ? 'sunk' : 'hit', ID, { delay });
+      } else if (v === 1) sfx('splash', ID, { delay, pitch: kind === 'shot' ? 0 : (c % 5) - 2 });
+    }
+  }, [view.last?.at]); // eslint-disable-line react-hooks/exhaustive-deps
+
+  // Töne für Items ohne Schuss (Radar, Doppelschuss)
   useEffect(() => {
     const fresh = view.log.filter((l) => l.id > lastLog.current);
-    if (lastLog.current && fresh.length) {
-      const tone = fresh.some((l) => l.tone === 'sunk') ? 'sunk' : fresh.some((l) => l.tone === 'mine') ? 'mine' : fresh.some((l) => l.tone === 'hit') ? 'hit' : fresh.some((l) => l.tone === 'item') ? 'radar' : 'splash';
-      sfx(tone, ID);
+    if (lastLog.current && fresh.length && fresh.every((l) => l.tone === 'item')) {
+      sfx(fresh.some((l) => l.text.includes('scannt')) ? 'radar' : 'charge', ID);
     }
     if (view.log.length) lastLog.current = view.log[view.log.length - 1].id;
   }, [view.log]);
@@ -302,7 +415,7 @@ function View({ view, send, room }: GameViewProps<SView>) {
     if (myTurn) sfx('turn', ID);
   }, [myTurn, view.turn]);
   useEffect(() => {
-    if (view.phase === 'over' && me >= 0) sfx(view.winner === view.boards[me as 0 | 1].id ? 'fanfare' : 'fail', ID);
+    if (view.phase === 'over' && me >= 0) sfx(view.winner === view.boards[me as 0 | 1].id ? 'win' : 'lose', ID, { delay: 1.1 });
   }, [view.phase]); // eslint-disable-line react-hooks/exhaustive-deps
 
   if (view.phase === 'place') {
@@ -340,7 +453,8 @@ function View({ view, send, room }: GameViewProps<SView>) {
 
   return (
     <div className="sf">
-      <div className={`sf-status${myTurn ? ' mine' : ''}`}>
+      {view.phase === 'over' && me >= 0 && view.winner === view.boards[me as 0 | 1].id && <Confetti />}
+      <div className={`sf-status${myTurn ? ' mine' : ''}`} key={`${view.turn}-${view.phase}`}>
         {view.phase === 'over' ? (
           <strong>{view.winner && me >= 0 && view.winner === view.boards[me as 0 | 1].id ? '🏆 Gewonnen! Die ganze Flotte liegt am Grund.' : `${winnerName} gewinnt!`}</strong>
         ) : myTurn ? (
@@ -367,6 +481,8 @@ function View({ view, send, room }: GameViewProps<SView>) {
             onHover={setHover}
             aim={myTurn ? itemCells(item, hover, enemy) : []}
             last={lastOn(enemyIdx)}
+            shot={shot?.side === enemyIdx ? shot : null}
+            enemy
           />
         </section>
         <section className="sf-side own">
@@ -375,7 +491,7 @@ function View({ view, send, room }: GameViewProps<SView>) {
             <strong>{me >= 0 ? 'Deine Flotte' : nameOf(own.id)}</strong>
             <Fleet afloat={own.afloat} />
           </header>
-          <Grid board={own} showShips ships={own.ships} label="Deine Flotte" last={lastOn(ownIdx)} />
+          <Grid board={own} showShips ships={own.ships} label="Deine Flotte" last={lastOn(ownIdx)} shot={shot?.side === ownIdx ? shot : null} />
         </section>
       </div>
 
@@ -485,12 +601,60 @@ const module: GameClientModule = {
     main: { bpm: 100, root: 45, scale: 'dorian', chords: [0, 5, 3, 4], lead: 'triangle', pad: 'sine', bass: true, drums: 'soft', density: 0.25, seed: 21, level: 0.4 },
   },
   sfx: {
-    splash: { wave: 'noise', notes: [0], dur: 0.3, gain: 0.18, filter: 900, slide: 0.4 },
-    hit: { wave: 'sawtooth', notes: [-12, -17], step: 0.05, dur: 0.3, gain: 0.22, filter: 700 },
-    sunk: { wave: 'sawtooth', notes: [-12, -15, -19, -24], step: 0.1, dur: 0.35, gain: 0.22, filter: 800 },
-    mine: { wave: 'noise', notes: [0], dur: 0.6, gain: 0.3, filter: 500, slide: 0.2 },
-    radar: { wave: 'sine', notes: [24, 24, 24], step: 0.15, dur: 0.08, gain: 0.15 },
-    turn: { wave: 'triangle', notes: [12, 19], step: 0.07, dur: 0.12, gain: 0.14 },
+    // Pfeifen eines fallenden Geschosses
+    launch: (k) => {
+      k.noise({ dur: 0.08, gain: 0.25, filter: 900, sweep: 300 });
+      k.tone({ hz: 2100, to: 700, at: 0.02, dur: 0.44, gain: 0.05, hold: true });
+    },
+    torpedo: (k) => {
+      k.noise({ dur: 0.7, gain: 0.22, filter: 600, sweep: 1400, type: 'bandpass', q: 1.5, attack: 0.05, hold: true });
+      k.tone({ wave: 'sawtooth', hz: 70, to: 90, dur: 0.7, gain: 0.05, filter: 300, hold: true });
+    },
+    splash: (k) => {
+      k.noise({ dur: 0.45, gain: 0.4, filter: 2200, sweep: 400 });
+      k.noise({ at: 0.02, dur: 0.3, gain: 0.15, filter: 5000, type: 'highpass' });
+      for (let i = 0; i < 4; i++) k.tone({ hz: k.rnd(500, 1100), to: k.rnd(1200, 1800), at: 0.12 + i * k.rnd(0.04, 0.08), dur: 0.05, gain: 0.05 });
+    },
+    // Explosion: Knall, tiefer Wumms, Knistern
+    hit: (k) => {
+      k.noise({ dur: 0.7, gain: 0.7, filter: 1800, sweep: 120 });
+      k.tone({ hz: 110, to: 38, dur: 0.5, gain: 0.6 });
+      for (let i = 0; i < 6; i++) k.noise({ at: 0.1 + i * k.rnd(0.04, 0.09), dur: 0.03, gain: 0.12, filter: k.rnd(2500, 5000), type: 'bandpass', q: 3 });
+    },
+    sunk: (k) => {
+      k.noise({ dur: 1.1, gain: 0.8, filter: 2200, sweep: 90 });
+      k.tone({ hz: 90, to: 30, dur: 0.9, gain: 0.7 });
+      // Ächzender Stahl und Blubbern
+      k.tone({ wave: 'sawtooth', hz: 140, to: 55, at: 0.35, dur: 1.2, gain: 0.08, filter: 500, hold: true });
+      for (let i = 0; i < 7; i++) k.tone({ hz: k.rnd(200, 500), to: k.rnd(600, 900), at: 0.8 + i * k.rnd(0.06, 0.12), dur: 0.06, gain: 0.07 });
+    },
+    mine: (k) => {
+      k.noise({ dur: 1.2, gain: 0.85, filter: 1200, sweep: 60 });
+      k.tone({ hz: 70, to: 25, dur: 1, gain: 0.7 });
+      [0, 0.18, 0.36].forEach((at) => k.tone({ wave: 'square', hz: 880, at: 0.5 + at, dur: 0.1, gain: 0.06, filter: 2500 }));
+    },
+    radar: (k) => {
+      [0, 0.32, 0.64].forEach((at, i) => k.tone({ hz: 1480, at, dur: 0.5, gain: 0.14 / (i + 1) }));
+    },
+    charge: (k) => {
+      k.tone({ wave: 'sawtooth', hz: 200, to: 1200, dur: 0.4, gain: 0.07, filter: 2000, hold: true });
+      k.tone({ wave: 'triangle', hz: 1318, at: 0.38, dur: 0.2, gain: 0.12 });
+    },
+    // Sonar-Ping, wenn du dran bist
+    turn: (k) => {
+      k.tone({ hz: 1175, dur: 0.6, gain: 0.12 });
+      k.tone({ hz: 1175, at: 0.28, dur: 0.5, gain: 0.04 });
+    },
+    place: (k) => {
+      k.noise({ dur: 0.25, gain: 0.3, filter: 1400, sweep: 300 });
+      k.tone({ hz: 160, to: 90, dur: 0.15, gain: 0.3 });
+    },
+    win: (k) => {
+      [0, 4, 7, 12, 7, 12, 16, 19, 24].forEach((n, i) => k.tone({ wave: i % 2 ? 'triangle' : 'square', hz: 392 * Math.pow(2, n / 12), at: i * 0.1, dur: 0.22, gain: 0.1, filter: 3000 }));
+    },
+    lose: (k) => {
+      [7, 3, 0, -5].forEach((n, i) => k.tone({ wave: 'triangle', hz: 330 * Math.pow(2, n / 12), at: i * 0.18, dur: 0.4, gain: 0.13 }));
+    },
   },
 };
 

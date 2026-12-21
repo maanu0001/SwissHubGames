@@ -1,6 +1,6 @@
 import type { ComponentType } from 'react';
 import type { PlayerView, RoomView } from '../packages/shared/src/protocol.ts';
-import type { MusicSpec, SfxSpec } from './sound.ts';
+import type { MusicSpec, SfxDef } from './sound.ts';
 
 /** Echtzeit-Daten vom Server (siehe `frame` im GameModule). */
 export interface FrameSource<F = any> {
@@ -37,7 +37,7 @@ export interface GameClientModule {
    */
   music?: Record<string, MusicSpec>;
   /** Spieleigene Effekte. Eigene Datei: `games/<id>/sounds/<name>.mp3`. */
-  sfx?: Record<string, SfxSpec>;
+  sfx?: Record<string, SfxDef>;
   /** Welche Stimmung gerade läuft (Standard `main`), z. B. Nacht/Tag. */
   musicTrack?: (view: any) => string;
 }

@@ -30,6 +30,30 @@ export interface SfxSpec {
   filter?: number;
 }
 
+/** Werkzeuge für frei gebaute Effekte (Holzklack, Explosion, Würfelklappern …). */
+export interface SfxKit {
+  ctx: AudioContext;
+  /** Startzeit im Audio-Takt. */
+  t: number;
+  /** Tonhöhen-Faktor aus `sfx(…, { pitch })` (1 = normal). */
+  pitch: number;
+  /** Zufall zwischen a und b – damit kein Klick klingt wie der andere. */
+  rnd(a: number, b: number): number;
+  /** Ein Ton mit perkussiver Hüllkurve; `to` gleitet die Frequenz. */
+  tone(o: { wave?: OscillatorType; hz: number; to?: number; at?: number; dur: number; gain?: number; attack?: number; filter?: number; hold?: boolean }): void;
+  /** Gefiltertes Rauschen; `sweep` gleitet den Filter. */
+  noise(o: { at?: number; dur: number; gain?: number; filter: number; sweep?: number; type?: BiquadFilterType; q?: number; attack?: number; hold?: boolean }): void;
+}
+export type SfxRecipe = (k: SfxKit) => void;
+export type SfxDef = SfxSpec | SfxRecipe;
+
+export interface SfxOptions {
+  /** Halbtöne höher/tiefer (z. B. aufsteigende Hüpfer). */
+  pitch?: number;
+  /** Verzögerung in Sekunden, auf dem Audio-Takt genau. */
+  delay?: number;
+}
+
 export type ScaleName = 'major' | 'minor' | 'dorian' | 'phrygian' | 'pentatonic' | 'minorPentatonic' | 'lydian';
 export type DrumStyle = 'none' | 'soft' | 'groove' | 'drive' | 'heartbeat' | 'shuffle';
 
@@ -140,11 +164,11 @@ export function subscribeSoundPrefs(cb: () => void) {
 // Register: Rezepte und Dateien
 // ---------------------------------------------------------------------------
 
-const sfxSpecs = new Map<string, SfxSpec>(Object.entries(CORE_SFX).map(([k, v]) => [`core/${k}`, v]));
+const sfxSpecs = new Map<string, SfxDef>(Object.entries(CORE_SFX).map(([k, v]) => [`core/${k}`, v]));
 const musicSpecs = new Map<string, MusicSpec>(Object.entries(CORE_MUSIC).map(([k, v]) => [`core/${k}`, v]));
 const files = new Map<string, string>();
 
-export function registerGameSounds(gameId: string, music?: Record<string, MusicSpec>, sfx?: Record<string, SfxSpec>) {
+export function registerGameSounds(gameId: string, music?: Record<string, MusicSpec>, sfx?: Record<string, SfxDef>) {
   for (const [k, v] of Object.entries(music ?? {})) musicSpecs.set(`${gameId}/${k}`, v);
   for (const [k, v] of Object.entries(sfx ?? {})) sfxSpecs.set(`${gameId}/${k}`, v);
 }
@@ -270,30 +294,97 @@ const lastPlayed = new Map<string, number>();
  * Spielt einen Effekt. Sucht zuerst `<spiel>/<name>`, dann `core/<name>`;
  * eine abgelegte Datei hat Vorrang vor dem Rezept.
  */
-export function sfx(name: string, gameId?: string) {
+export function sfx(name: string, gameId?: string, opts: SfxOptions = {}) {
   if (prefs.muted || prefs.sfx <= 0) return;
   const keys = gameId ? [`${gameId}/${name}`, `core/${name}`] : [`core/${name}`];
   const key = keys.find((k) => files.has(k) || sfxSpecs.has(k));
   if (!key) return;
   // Nicht mehr als ein gleicher Effekt alle 40 ms – sonst wird's laut.
   const now = performance.now();
-  if (now - (lastPlayed.get(key) ?? 0) < 40) return;
-  lastPlayed.set(key, now);
+  const dedupe = `${key}@${opts.pitch ?? 0}@${opts.delay ?? 0}`;
+  if (now - (lastPlayed.get(dedupe) ?? 0) < 40) return;
+  lastPlayed.set(dedupe, now);
 
   const file = files.get(key);
   if (file) {
-    const el = new Audio(file);
-    el.volume = Math.min(1, prefs.sfx);
-    el.play().catch(() => {});
+    const play = () => {
+      const el = new Audio(file);
+      el.volume = Math.min(1, prefs.sfx);
+      if (opts.pitch) {
+        el.preservesPitch = false;
+        el.playbackRate = Math.pow(2, opts.pitch / 12);
+      }
+      el.play().catch(() => {});
+    };
+    if (opts.delay) setTimeout(play, opts.delay * 1000);
+    else play();
     return;
   }
   const ctx = ensure();
   if (!ctx || !sfxBus || ctx.state !== 'running') return;
-  const spec = sfxSpecs.get(key)!;
-  const step = spec.step ?? 0.08;
-  const dur = spec.dur ?? 0.15;
-  const t0 = ctx.currentTime + 0.01;
-  spec.notes.forEach((n, i) => voice(ctx, sfxBus!, spec.wave, freq(n), t0 + i * step, dur, spec.gain ?? 0.25, { filter: spec.filter, slide: spec.slide }));
+  const def = sfxSpecs.get(key)!;
+  const t0 = ctx.currentTime + 0.01 + (opts.delay ?? 0);
+  const pitch = Math.pow(2, (opts.pitch ?? 0) / 12);
+  if (typeof def === 'function') {
+    def(kit(ctx, sfxBus, t0, pitch));
+    return;
+  }
+  const step = def.step ?? 0.08;
+  const dur = def.dur ?? 0.15;
+  def.notes.forEach((n, i) => voice(ctx, sfxBus!, def.wave, freq(n) * pitch, t0 + i * step, dur, def.gain ?? 0.25, { filter: def.filter, slide: def.slide }));
+}
+
+function kit(ctx: AudioContext, out: AudioNode, t: number, pitch: number): SfxKit {
+  // Perkussive Hüllkurve: kurzer Anstieg, dann exponentiell weg.
+  const env = (at: number, dur: number, gain: number, attack: number, hold?: boolean) => {
+    const g = ctx.createGain();
+    g.gain.setValueAtTime(0.0001, at);
+    g.gain.exponentialRampToValueAtTime(Math.max(0.0002, gain), at + attack);
+    if (hold) g.gain.setValueAtTime(Math.max(0.0002, gain), at + dur * 0.6);
+    g.gain.exponentialRampToValueAtTime(0.0001, at + dur);
+    g.connect(out);
+    return g;
+  };
+  return {
+    ctx,
+    t,
+    pitch,
+    rnd: (a, b) => a + Math.random() * (b - a),
+    tone(o) {
+      const at = t + (o.at ?? 0);
+      let dest: AudioNode = env(at, o.dur, o.gain ?? 0.25, o.attack ?? 0.004, o.hold);
+      if (o.filter) {
+        const f = ctx.createBiquadFilter();
+        f.type = 'lowpass';
+        f.frequency.value = o.filter;
+        f.connect(dest);
+        dest = f;
+      }
+      const osc = ctx.createOscillator();
+      osc.type = o.wave ?? 'sine';
+      osc.frequency.setValueAtTime(o.hz * pitch, at);
+      if (o.to) osc.frequency.exponentialRampToValueAtTime(Math.max(20, o.to * pitch), at + o.dur);
+      osc.connect(dest);
+      osc.start(at);
+      osc.stop(at + o.dur + 0.03);
+    },
+    noise(o) {
+      const at = t + (o.at ?? 0);
+      const g = env(at, o.dur, o.gain ?? 0.25, o.attack ?? 0.002, o.hold);
+      const f = ctx.createBiquadFilter();
+      f.type = o.type ?? 'lowpass';
+      f.Q.value = o.q ?? 0.8;
+      f.frequency.setValueAtTime(o.filter * pitch, at);
+      if (o.sweep) f.frequency.exponentialRampToValueAtTime(Math.max(30, o.sweep * pitch), at + o.dur);
+      f.connect(g);
+      const src = ctx.createBufferSource();
+      src.buffer = noise;
+      src.loop = true;
+      src.connect(f);
+      src.start(at, Math.random() * 0.8);
+      src.stop(at + o.dur + 0.03);
+    },
+  };
 }
 
 // ---------------------------------------------------------------------------
