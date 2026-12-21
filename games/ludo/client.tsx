@@ -204,7 +204,7 @@ function Face({ n }: { n: number }) {
       </defs>
       <rect x="0" y="0" width="100" height="100" rx="18" fill={`url(#ld-df-${n})`} stroke="#cfcbd8" strokeWidth="2" />
       {PIPS[n].map(([x, y], i) => (
-        <circle key={i} cx={x} cy={y} r="9.5" fill={n === 1 ? '#e53935' : '#1d1d24'} />
+        <circle key={i} cx={x} cy={y} r="9.5" fill="#1d1d24" />
       ))}
     </svg>
   );
@@ -214,7 +214,7 @@ function Face({ n }: { n: number }) {
 const FACE_ROT: Record<number, [number, number]> = { 1: [0, 0], 2: [0, -90], 3: [-90, 0], 4: [90, 0], 5: [0, 90], 6: [0, 180] };
 
 /** Echter 3D-Würfel: springt hoch, überschlägt sich und landet auf der gewürfelten Zahl. */
-function Dice({ value, rollId, rolling, canRoll, onRoll, bad }: { value: number | null; rollId: number; rolling: boolean; canRoll: boolean; onRoll: () => void; bad: boolean }) {
+function Dice({ value, rollId, rolling, canRoll, onRoll, bad, big }: { value: number | null; rollId: number; rolling: boolean; canRoll: boolean; onRoll: () => void; bad: boolean; big?: boolean }) {
   const rot = useRef<[number, number]>(value ? FACE_ROT[value] : [0, 0]);
   const seen = useRef(rollId);
   if (rollId !== seen.current && value) {
@@ -229,7 +229,7 @@ function Dice({ value, rollId, rolling, canRoll, onRoll, bad }: { value: number 
   }
   const [rx, ry] = rot.current;
   return (
-    <button type="button" className={`ld-dice${rolling ? ' rolling' : ''}${canRoll ? ' can' : ''}${value === 6 && !rolling && !canRoll ? ' six' : ''}${bad && !rolling ? ' bad' : ''}`} disabled={!canRoll} onClick={onRoll} aria-label={canRoll ? 'Würfeln' : `Würfel: ${value ?? '–'}`}>
+    <button type="button" className={`ld-dice${big ? ' big' : ''}${rolling ? ' rolling' : ''}${canRoll ? ' can' : ''}${value === 6 && !rolling && !canRoll ? ' six' : ''}${bad && !rolling ? ' bad' : ''}`} disabled={!canRoll} onClick={onRoll} aria-label={canRoll ? 'Würfeln' : `Würfel: ${value ?? '–'}`}>
       <span className="ld-dice-shadow" />
       <span className="ld-dice-hop">
         <span className="ld-cube" style={{ transform: `rotateX(${rx}deg) rotateY(${ry}deg)` }}>
@@ -569,8 +569,14 @@ function View({ view, send, room }: GameViewProps<LView>) {
     const p = seat.playerId ? room.players.find((x) => x.id === seat.playerId) : undefined;
     const active = view.turn === k && view.phase !== 'over';
     const home = seat.tokens.filter((t) => t === GOAL).length;
+    const mine = k === me;
+    const tap = mine && active && canRoll;
     return (
-      <div className={`ld-card ${pos}${active ? ' active' : ''}${seat.place ? ' done' : ''}`} style={{ ['--lc' as string]: COLORS[seat.color].main }}>
+      <div
+        className={`ld-card ${pos}${active ? ' active' : ''}${seat.place ? ' done' : ''}${mine ? ' me' : ''}${tap ? ' tap' : ''}`}
+        style={{ ['--lc' as string]: COLORS[seat.color].main }}
+        onClick={tap ? () => send({ type: 'roll' }) : undefined}
+      >
         <div className="ld-card-who">
           {p ? <Avatar name={p.name} color={COLORS[seat.color].main} avatar={p.avatar} size="sm" /> : <span className="ld-bot">🤖</span>}
           <div>
@@ -583,11 +589,17 @@ function View({ view, send, room }: GameViewProps<LView>) {
               </span>
               {seat.place ? ` Platz ${seat.place}` : ` ${NAME_DE[seat.color]}`}
             </small>
+            {tap && (
+              <em className="ld-tap">
+                <span className="long">Tippe zum Würfeln</span>
+                <span className="short">Tippen!</span>
+              </em>
+            )}
           </div>
         </div>
         {active && (
           <div className="ld-dice-slot">
-            <Dice value={view.dice} rollId={view.rollId} rolling={rolling} canRoll={canRoll} bad={threeSixes} onRoll={() => send({ type: 'roll' })} />
+            <Dice value={view.dice} rollId={view.rollId} rolling={rolling} canRoll={canRoll} bad={threeSixes} big={mine} onRoll={() => send({ type: 'roll' })} />
           </div>
         )}
         {active && <TurnBar deadline={view.deadline} offset={offset} />}
