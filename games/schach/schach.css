@@ -42,8 +42,20 @@
 .cs-sq.d .cs-coord { color: var(--cs-light); }
 .cs-piece { position: absolute; inset: 0; width: 100%; height: 100%; z-index: 2; pointer-events: none; }
 .cs-piece.ghost { opacity: 0.35; }
+.cs-piece { transition: transform 0.12s ease-out, filter 0.12s; }
+.cs-piece.moving { z-index: 6; }
+.cs-piece.lifted { transform: translateY(-4%) scale(1.06); filter: drop-shadow(0 6px 5px rgb(0 0 0 / 0.3)); }
+.cs-piece.fading { z-index: 1; animation: cs-fade 0.3s ease-in both; }
+@keyframes cs-fade { 0% { opacity: 1; } 40% { opacity: 1; } 100% { opacity: 0; transform: scale(0.7); } }
+.cs-sq.hover::after { content: ''; position: absolute; inset: 0; box-shadow: inset 0 0 0 clamp(2px, 0.5vw, 4px) rgb(255 255 255 / 0.65); z-index: 1; }
+.cs-sq.check.mated { animation: cs-mated 0.6s ease-in-out 2; }
+.cs-sq.check { animation: cs-check 0.5s ease-out; }
+@keyframes cs-check { 0% { filter: brightness(1.8); } }
+@keyframes cs-mated { 25% { transform: translateX(-4%); } 75% { transform: translateX(4%); } }
 .cs-piece.ghosted { opacity: 0.6; }
 .cs-board:not(.dragging) .cs-sq:hover .cs-piece { filter: drop-shadow(0 2px 2px rgb(0 0 0 / 0.25)); }
+.cs-dot, .cs-capture { animation: cs-pop 0.16s ease-out both; }
+@keyframes cs-pop { 0% { opacity: 0; scale: 0.4; } }
 .cs-dot { position: absolute; left: 50%; top: 50%; width: 33%; height: 33%; transform: translate(-50%, -50%); border-radius: 99px; background: rgb(0 0 0 / 0.14); z-index: 3; pointer-events: none; }
 .cs-capture { position: absolute; inset: 0; border-radius: 99px; box-shadow: inset 0 0 0 calc(var(--sq, 1rem) * 0 + 6px) rgb(0 0 0 / 0.14); z-index: 3; pointer-events: none; }
 .cs-drag { position: fixed; z-index: 50; pointer-events: none; transform: translate(-50%, -50%) scale(1.08); filter: drop-shadow(0 6px 8px rgb(0 0 0 / 0.35)); }
@@ -88,3 +100,20 @@
 .cs-cover-piece.p5 { animation: cs-cover-move 4s ease-in-out infinite; }
 @keyframes cs-cover-move { 0%, 30% { transform: translate(0, 0); } 50%, 80% { transform: translate(100%, -200%); } 100% { transform: translate(0, 0); } }
 @media (prefers-reduced-motion: reduce) { .cs-cover-piece.p5 { animation: none; } }
+
+/* Ergebnis über dem Brett */
+.cs-over { position: absolute; inset: 0; z-index: 20; display: grid; place-items: center; background: rgb(0 0 0 / 0.42); cursor: pointer; animation: cs-over-bg 0.4s ease-out both; }
+@keyframes cs-over-bg { 0% { background: rgb(0 0 0 / 0); } }
+.cs-over-card {
+  display: grid; justify-items: center; gap: 0.25rem; padding: 1.2rem 1.8rem; border-radius: 1rem; min-width: 55%;
+  background: #262522; color: #fff; box-shadow: 0 24px 60px -10px rgb(0 0 0 / 0.8); border-top: 4px solid #81b64c;
+  animation: cs-over-in 0.5s cubic-bezier(0.25, 1.5, 0.5, 1) 0.25s both;
+}
+.cs-over-card.lost { border-top-color: #e02828; }
+.cs-over-card strong { font-size: clamp(1.3rem, 4vw, 2rem); }
+.cs-over-card span { color: rgb(255 255 255 / 0.7); font-size: 14px; }
+.cs-over-card small { color: rgb(255 255 255 / 0.4); font-size: 11.5px; margin-top: 0.4rem; }
+.cs-over-icon { font-size: 2.4rem !important; animation: cs-over-icon 0.7s cubic-bezier(0.25, 1.6, 0.5, 1) 0.45s both; }
+@keyframes cs-over-in { 0% { opacity: 0; transform: translateY(18px) scale(0.85); } }
+@keyframes cs-over-icon { 0% { opacity: 0; transform: scale(0.2) rotate(-30deg); } }
+@media (prefers-reduced-motion: reduce) { .cs-over, .cs-over-card, .cs-over-icon, .cs-sq.check, .cs-dot, .cs-capture { animation: none; } }

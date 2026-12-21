@@ -62,6 +62,11 @@ describe('Ludo', () => {
     s.movable = [3];
     move(h.ctx, s, 3);
     expect(s.phase).toBe('over');
+    // Erst nach dem Schlussmoment (Hüpfer + Jubel) kommen die Resultate
+    expect(ludo.isOver(s)).toBe(false);
+    expect(h.timers.has('outro')).toBe(true);
+    h.tick();
+    expect(ludo.isOver(s)).toBe(true);
     const res = ludo.results(s);
     expect(res[0].points).toBeGreaterThan(res[1].points);
   });

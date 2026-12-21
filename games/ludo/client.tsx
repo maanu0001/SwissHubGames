@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import type { GameClientModule, GameViewProps } from '../client-sdk.ts';
 import { sfx } from '../sound.ts';
-import { Avatar } from '../ui-kit.tsx';
+import { Avatar, Confetti } from '../ui-kit.tsx';
 import { GOAL, HOME_START, SAFE, START, absolute } from './server.ts';
 import './ludo.css';
 
@@ -141,17 +141,46 @@ function BoardArt() {
   );
 }
 
-function Pin({ x, y, color, active, scale = 1, onClick, rotate }: { x: number; y: number; color: string; active: boolean; scale?: number; onClick?: () => void; rotate: number }) {
+function Pin({ x, y, color, active, scale = 1, onClick, onHover, rotate, lift = 0, sx = 1, sy = 1, spin = 0 }: { x: number; y: number; color: string; active: boolean; scale?: number; onClick?: () => void; onHover?: (on: boolean) => void; rotate: number; lift?: number; sx?: number; sy?: number; spin?: number }) {
   const c = COLORS[color];
+  // Schatten bleibt am Boden und wird kleiner, je höher die Figur fliegt
+  const shadow = Math.max(0.35, 1 - lift * 0.45);
   return (
-    <g className={`ld-pin${active ? ' active' : ''}`} transform={`translate(${x} ${y}) rotate(${-rotate}) scale(${scale})`} onClick={onClick} style={{ cursor: onClick ? 'pointer' : 'default' }}>
+    <g
+      className={`ld-pin${active ? ' active' : ''}`}
+      transform={`translate(${x} ${y}) rotate(${-rotate}) scale(${scale})`}
+      onClick={onClick}
+      onPointerEnter={onHover && (() => onHover(true))}
+      onPointerLeave={onHover && (() => onHover(false))}
+      style={{ cursor: onClick ? 'pointer' : 'default' }}
+    >
       {active && <circle r="0.62" className="ld-pin-ring" fill="none" stroke="#fff" strokeWidth="0.09" />}
-      <ellipse cx="0" cy="0.32" rx="0.34" ry="0.12" fill="rgb(0 0 0 / 0.3)" />
-      <path d="M0 0.3 C-0.32 0.3 -0.34 0.05 -0.2 -0.08 C-0.36 -0.2 -0.36 -0.52 0 -0.56 C0.36 -0.52 0.36 -0.2 0.2 -0.08 C0.34 0.05 0.32 0.3 0 0.3 Z" fill={c.main} stroke={c.dark} strokeWidth="0.06" />
-      <circle cx="0" cy="-0.3" r="0.13" fill="#fff" opacity="0.85" />
+      <ellipse cx="0" cy="0.32" rx={0.34 * shadow} ry={0.12 * shadow} fill={`rgb(0 0 0 / ${0.32 * shadow})`} />
+      <g transform={`translate(0 ${(-lift).toFixed(3)}) translate(0 0.3) rotate(${spin.toFixed(1)} 0 -0.13) scale(${sx.toFixed(3)} ${sy.toFixed(3)}) translate(0 -0.3)`}>
+        <g className="ld-pin-body">
+          <path d="M0 0.3 C-0.32 0.3 -0.34 0.05 -0.2 -0.08 C-0.36 -0.2 -0.36 -0.52 0 -0.56 C0.36 -0.52 0.36 -0.2 0.2 -0.08 C0.34 0.05 0.32 0.3 0 0.3 Z" fill={`url(#ld-g-${color})`} stroke={c.dark} strokeWidth="0.06" />
+          <ellipse cx="-0.1" cy="-0.38" rx="0.08" ry="0.06" fill="#fff" opacity="0.75" />
+          <circle cx="0" cy="-0.3" r="0.12" fill="#fff" opacity="0.9" />
+          <circle cx="0" cy="-0.3" r="0.06" fill={c.main} />
+        </g>
+      </g>
       {/* Grössere, unsichtbare Klickfläche */}
-      {onClick && <circle r="0.6" fill="transparent" />}
+      {onClick && <circle r="0.62" fill="transparent" />}
     </g>
+  );
+}
+
+function PinGradients() {
+  return (
+    <defs>
+      {Object.entries(COLORS).map(([k, c]) => (
+        <radialGradient key={k} id={`ld-g-${k}`} cx="0.35" cy="0.25" r="0.85">
+          <stop offset="0" stopColor={c.light} />
+          <stop offset="0.35" stopColor={c.main} />
+          <stop offset="1" stopColor={c.dark} />
+        </radialGradient>
+      ))}
+    </defs>
   );
 }
 
@@ -164,84 +193,298 @@ const PIPS: Record<number, [number, number][]> = {
   6: [[28, 26], [72, 26], [28, 50], [72, 50], [28, 74], [72, 74]],
 };
 
-function Dice({ value, rolling, canRoll, onRoll }: { value: number | null; rolling: boolean; canRoll: boolean; onRoll: () => void }) {
-  const [face, setFace] = useState(value ?? 6);
-  useEffect(() => {
-    if (!rolling) {
-      if (value) setFace(value);
-      return;
-    }
-    const id = setInterval(() => setFace(1 + Math.floor(Math.random() * 6)), 70);
-    const stop = setTimeout(() => {
-      clearInterval(id);
-      if (value) setFace(value);
-    }, 560);
-    return () => {
-      clearInterval(id);
-      clearTimeout(stop);
-    };
-  }, [rolling, value]);
+function Face({ n }: { n: number }) {
   return (
-    <button type="button" className={`ld-dice${rolling ? ' rolling' : ''}${canRoll ? ' can' : ''}`} disabled={!canRoll} onClick={onRoll} aria-label={canRoll ? 'Würfeln' : `Würfel: ${value ?? '–'}`}>
-      <svg viewBox="0 0 100 100">
-        <rect x="4" y="4" width="92" height="92" rx="20" fill="#fff" stroke="#d6d6d6" strokeWidth="3" />
-        {PIPS[face].map(([x, y], i) => (
-          <circle key={i} cx={x} cy={y} r="9" fill={face === 1 ? '#e53935' : '#222'} />
-        ))}
-      </svg>
+    <svg viewBox="0 0 100 100" className={`ld-face f${n}`}>
+      <defs>
+        <radialGradient id={`ld-df-${n}`} cx="0.3" cy="0.25" r="1">
+          <stop offset="0" stopColor="#ffffff" />
+          <stop offset="1" stopColor="#e4e2ea" />
+        </radialGradient>
+      </defs>
+      <rect x="0" y="0" width="100" height="100" rx="18" fill={`url(#ld-df-${n})`} stroke="#cfcbd8" strokeWidth="2" />
+      {PIPS[n].map(([x, y], i) => (
+        <circle key={i} cx={x} cy={y} r="9.5" fill={n === 1 ? '#e53935' : '#1d1d24'} />
+      ))}
+    </svg>
+  );
+}
+
+/** Drehung, damit Seite n nach vorn schaut. */
+const FACE_ROT: Record<number, [number, number]> = { 1: [0, 0], 2: [0, -90], 3: [-90, 0], 4: [90, 0], 5: [0, 90], 6: [0, 180] };
+
+/** Echter 3D-Würfel: springt hoch, überschlägt sich und landet auf der gewürfelten Zahl. */
+function Dice({ value, rollId, rolling, canRoll, onRoll, bad }: { value: number | null; rollId: number; rolling: boolean; canRoll: boolean; onRoll: () => void; bad: boolean }) {
+  const rot = useRef<[number, number]>(value ? FACE_ROT[value] : [0, 0]);
+  const seen = useRef(rollId);
+  if (rollId !== seen.current && value) {
+    seen.current = rollId;
+    const [fx, fy] = FACE_ROT[value];
+    // Immer vorwärts drehen: zwei bis drei volle Umdrehungen auf beiden Achsen
+    const turns = (cur: number, to: number, extra: number) => {
+      const base = Math.ceil((cur - to) / 360) * 360 + to;
+      return base + 360 * extra;
+    };
+    rot.current = [turns(rot.current[0], fx, 2), turns(rot.current[1], fy, 1 + Math.round(Math.random()))];
+  }
+  const [rx, ry] = rot.current;
+  return (
+    <button type="button" className={`ld-dice${rolling ? ' rolling' : ''}${canRoll ? ' can' : ''}${value === 6 && !rolling && !canRoll ? ' six' : ''}${bad && !rolling ? ' bad' : ''}`} disabled={!canRoll} onClick={onRoll} aria-label={canRoll ? 'Würfeln' : `Würfel: ${value ?? '–'}`}>
+      <span className="ld-dice-shadow" />
+      <span className="ld-dice-hop">
+        <span className="ld-cube" style={{ transform: `rotateX(${rx}deg) rotateY(${ry}deg)` }}>
+          {[1, 2, 3, 4, 5, 6].map((n) => (
+            <Face key={n} n={n} />
+          ))}
+        </span>
+      </span>
     </button>
   );
 }
 
-/** Angezeigte Fortschritte, die beim Ziehen Feld für Feld nachhüpfen. */
-function useAnimatedTokens(view: LView) {
-  const [shown, setShown] = useState<number[][]>(() => view.seats.map((x) => [...x.tokens]));
+// ---------------------------------------------------------------- Bewegung
+
+interface Spot {
+  x: number;
+  y: number;
+  scale: number;
+}
+interface Segment {
+  from: Spot;
+  to: Spot;
+  start: number;
+  dur: number;
+  /** Sprunghöhe in Feldern. */
+  arc: number;
+  spin?: number;
+  squash?: boolean;
+}
+interface Burst {
+  id: number;
+  x: number;
+  y: number;
+  color: string;
+  kind: 'puff' | 'stars' | 'ring';
+  at: number;
+}
+export interface PinPose {
+  x: number;
+  y: number;
+  scale: number;
+  lift: number;
+  sx: number;
+  sy: number;
+  spin: number;
+}
+
+const ease = (u: number) => 1 - Math.pow(1 - u, 2.2);
+
+/** Endlage aller Figuren; mehrere auf einem Feld rücken kleiner zusammen. */
+function layout(seats: SeatView[]): Map<string, Spot> {
+  const raw: { key: string; x: number; y: number }[] = [];
+  seats.forEach((seat, k) => seat.tokens.forEach((p, t) => {
+    const [x, y] = spot(seat.slot, t, p);
+    raw.push({ key: `${k}-${t}`, x, y });
+  }));
+  const groups = new Map<string, typeof raw>();
+  for (const p of raw) {
+    const g = `${p.x.toFixed(2)},${p.y.toFixed(2)}`;
+    groups.set(g, [...(groups.get(g) ?? []), p]);
+  }
+  const out = new Map<string, Spot>();
+  for (const g of groups.values()) {
+    if (g.length === 1) out.set(g[0].key, { x: g[0].x, y: g[0].y, scale: 1 });
+    else
+      g.forEach((p, i) => {
+        const a = (i / g.length) * Math.PI * 2 - Math.PI / 4;
+        out.set(p.key, { x: p.x + Math.cos(a) * 0.22, y: p.y + Math.sin(a) * 0.22, scale: 0.72 });
+      });
+  }
+  return out;
+}
+
+/**
+ * Lässt die Figuren Feld für Feld hüpfen, Geschlagene im hohen Bogen nach
+ * Hause fliegen und Funken sprühen. Läuft mit requestAnimationFrame.
+ */
+function useMotion(view: LView) {
+  const sig = view.seats.map((x) => x.tokens.join(',')).join('|');
+  const target = useMemo(() => layout(view.seats), [sig]); // eslint-disable-line react-hooks/exhaustive-deps
+  const settled = useRef<Map<string, Spot>>(target);
+  const segs = useRef<Map<string, Segment[]>>(new Map());
+  const bursts = useRef<Burst[]>([]);
   const lastId = useRef(view.last?.id ?? 0);
-  const timers = useRef<number[]>([]);
+  const burstId = useRef(0);
+  const [now, setNow] = useState(() => performance.now());
+  const [shake, setShake] = useState(0);
+  const until = useRef(0);
+
   useEffect(() => {
+    const t0 = performance.now();
+    const prev = settled.current;
     const L = view.last;
-    const target = view.seats.map((x) => [...x.tokens]);
-    if (!L || L.id === lastId.current) {
-      setShown(target);
-      return;
-    }
-    lastId.current = L.id;
-    timers.current.forEach(clearTimeout);
-    timers.current = [];
-    const steps: number[] = [];
-    if (L.from < 0) steps.push(0);
-    else for (let p = L.from + 1; p <= L.to; p++) steps.push(p);
-    // Start: alles wie vorher (Geschlagene noch auf dem Feld)
-    setShown((prev) => {
-      const base = target.map((row) => [...row]);
-      base[L.seat][L.token] = L.from;
-      for (const c of L.captured) base[c.seat][c.token] = c.from;
-      return prev.length === base.length ? base : base;
-    });
-    steps.forEach((p, i) => {
-      timers.current.push(
-        window.setTimeout(() => {
-          setShown((prev) => {
-            const next = prev.map((row) => [...row]);
-            next[L.seat][L.token] = p;
-            return next;
-          });
-          sfx('hop', ID);
-        }, 140 * (i + 1)),
-      );
-    });
-    timers.current.push(
-      window.setTimeout(() => {
-        setShown(target);
-        if (L.captured.length) sfx('capture', ID);
-        else if (L.to === GOAL) sfx('goal', ID);
-      }, 140 * (steps.length + 1) + 60),
-    );
-    return () => {
-      timers.current.forEach(clearTimeout);
+    const fresh = L && L.id !== lastId.current;
+    const plan = new Map<string, Segment[]>();
+    // Laufende Animationen sauber beenden: von der aktuellen Lage aus weiter
+    const startOf = (key: string): Spot => {
+      const running = segs.current.get(key);
+      if (running?.length) {
+        const pose = poseAt(running, t0, prev.get(key) ?? target.get(key)!);
+        return { x: pose.x, y: pose.y, scale: pose.scale };
+      }
+      return prev.get(key) ?? target.get(key)!;
     };
-  }, [view.last?.id, view.seats]); // eslint-disable-line react-hooks/exhaustive-deps
-  return shown;
+    let landAt = t0;
+    if (fresh && L) {
+      lastId.current = L.id;
+      const key = `${L.seat}-${L.token}`;
+      const seat = view.seats[L.seat];
+      const list: Segment[] = [];
+      let cur = startOf(key);
+      let at = t0;
+      const steps: number[] = [];
+      if (L.from < 0) steps.push(0);
+      else for (let p = L.from + 1; p <= L.to; p++) steps.push(p);
+      steps.forEach((p, i) => {
+        const last = i === steps.length - 1;
+        const [x, y] = spot(seat.slot, L.token, p);
+        const to = last ? target.get(key)! : { x, y, scale: 1 };
+        const dur = L.from < 0 ? 300 : 150;
+        list.push({ from: cur, to, start: at, dur, arc: L.from < 0 ? 1.1 : last ? 0.5 : 0.36, squash: true });
+        sfx(L.from < 0 ? 'out' : 'hop', ID, { pitch: Math.min(10, i * 1.2), delay: (at - t0 + dur * 0.8) / 1000 });
+        cur = to;
+        at += dur;
+      });
+      plan.set(key, list);
+      landAt = at;
+      const [lx, ly] = spot(seat.slot, L.token, L.to);
+      if (L.captured.length) {
+        sfx('capture', ID, { delay: (landAt - t0) / 1000 });
+        bursts.current.push({ id: ++burstId.current, x: lx, y: ly, color: COLORS[seat.color].main, kind: 'puff', at: landAt });
+        for (const c of L.captured) {
+          const ck = `${c.seat}-${c.token}`;
+          plan.set(ck, [{ from: startOf(ck), to: target.get(ck)!, start: landAt + 40, dur: 620, arc: 3.2, spin: 720 }]);
+        }
+        window.setTimeout(() => setShake((n) => n + 1), landAt - t0);
+      } else if (L.to === GOAL) {
+        sfx('goal', ID, { delay: (landAt - t0) / 1000 });
+        bursts.current.push({ id: ++burstId.current, x: lx, y: ly, color: COLORS[seat.color].main, kind: 'stars', at: landAt });
+      } else if (L.from < 0) {
+        bursts.current.push({ id: ++burstId.current, x: lx, y: ly, color: COLORS[seat.color].main, kind: 'ring', at: landAt });
+      }
+    }
+    // Alle anderen, die ihren Platz ändern (zusammenrücken), gleiten weich hin
+    for (const [key, to] of target) {
+      if (plan.has(key)) continue;
+      // Läuft schon eine Animation zum gleichen Ziel? Weiterlaufen lassen.
+      const running = segs.current.get(key);
+      const lastSeg = running?.[running.length - 1];
+      if (lastSeg && lastSeg.start + lastSeg.dur > t0 && Math.hypot(lastSeg.to.x - to.x, lastSeg.to.y - to.y) < 0.01 && lastSeg.to.scale === to.scale) {
+        plan.set(key, running!);
+        continue;
+      }
+      const from = startOf(key);
+      if (Math.abs(from.x - to.x) + Math.abs(from.y - to.y) + Math.abs(from.scale - to.scale) < 0.001) continue;
+      // Wer auf dem Zielfeld wartet, rückt erst beim Landen zur Seite
+      const onLanding = fresh && L && (() => {
+        const [lx, ly] = spot(view.seats[L.seat].slot, L.token, L.to);
+        return Math.hypot(to.x - lx, to.y - ly) < 0.4;
+      })();
+      plan.set(key, [{ from, to, start: onLanding ? landAt - 60 : t0, dur: 180, arc: 0 }]);
+    }
+    segs.current = plan;
+    settled.current = target;
+    const end = Math.max(t0, ...[...plan.values()].map((l) => l[l.length - 1].start + l[l.length - 1].dur), ...bursts.current.map((b) => b.at + 900));
+    until.current = end;
+    let raf = 0;
+    const loop = (t: number) => {
+      setNow(t);
+      if (t < until.current + 30) raf = requestAnimationFrame(loop);
+      else bursts.current = bursts.current.filter((b) => t - b.at < 900);
+    };
+    raf = requestAnimationFrame(loop);
+    return () => cancelAnimationFrame(raf);
+  }, [target]); // eslint-disable-line react-hooks/exhaustive-deps
+
+  const pose = (key: string): PinPose => {
+    const end = target.get(key) ?? { x: 0, y: 0, scale: 1 };
+    const list = segs.current.get(key);
+    if (!list?.length) return { ...end, lift: 0, sx: 1, sy: 1, spin: 0 };
+    return poseAt(list, now, end);
+  };
+  return { pose, bursts: bursts.current, now, busy: now < until.current, shake };
+}
+
+function poseAt(list: Segment[], t: number, end: Spot): PinPose {
+  if (t < list[0].start) return { ...list[0].from, lift: 0, sx: 1, sy: 1, spin: 0 };
+  const seg = list.find((s) => t < s.start + s.dur);
+  if (!seg) return { ...end, lift: 0, sx: 1, sy: 1, spin: 0 };
+  const u = Math.max(0, (t - seg.start) / seg.dur);
+  // 80 % Flug, 20 % Landung mit Stauchen
+  const air = seg.squash ? Math.min(1, u / 0.8) : u;
+  const k = seg.arc > 1 ? air : ease(air);
+  const x = seg.from.x + (seg.to.x - seg.from.x) * k;
+  const y = seg.from.y + (seg.to.y - seg.from.y) * k;
+  const scale = seg.from.scale + (seg.to.scale - seg.from.scale) * k;
+  const lift = seg.arc * 4 * air * (1 - air);
+  let sx = 1;
+  let sy = 1;
+  if (seg.squash && u > 0.8) {
+    const q = Math.sin(((u - 0.8) / 0.2) * Math.PI);
+    sx = 1 + 0.16 * q;
+    sy = 1 - 0.22 * q;
+  } else if (seg.arc > 0) {
+    // In der Luft leicht gestreckt
+    const q = Math.sin(air * Math.PI);
+    sx = 1 - 0.06 * q;
+    sy = 1 + 0.08 * q;
+  }
+  return { x, y, scale, lift, sx, sy, spin: (seg.spin ?? 0) * air };
+}
+
+/** Funken, Rauch und Sterne – deterministisch aus der Id, ohne Zustand. */
+function Bursts({ list, now }: { list: Burst[]; now: number }) {
+  return (
+    <g className="ld-bursts" pointerEvents="none">
+      {list.map((b) => {
+        const age = (now - b.at) / 1000;
+        if (age < 0 || age > 0.9) return null;
+        if (b.kind === 'ring') {
+          const r = 0.3 + age * 1.6;
+          return <circle key={b.id} cx={b.x} cy={b.y} r={r} fill="none" stroke={b.color} strokeWidth={0.12 * (1 - age / 0.9)} opacity={1 - age / 0.9} />;
+        }
+        const n = b.kind === 'stars' ? 14 : 12;
+        return (
+          <g key={b.id}>
+            {b.kind === 'puff' && <circle cx={b.x} cy={b.y} r={0.3 + age * 1.4} fill="none" stroke="#fff" strokeWidth={0.1 * (1 - age / 0.9)} opacity={1 - age / 0.9} />}
+            {Array.from({ length: n }, (_, i) => {
+              const seed = Math.sin(b.id * 91 + i * 17) * 10000;
+              const rnd = seed - Math.floor(seed);
+              const a = (i / n) * Math.PI * 2 + rnd;
+              const v = (b.kind === 'stars' ? 2.6 : 1.9) * (0.6 + rnd * 0.6);
+              const d = v * age - 0.9 * age * age;
+              const x = b.x + Math.cos(a) * d;
+              const y = b.y + Math.sin(a) * d + (b.kind === 'stars' ? 1.4 * age * age : 0);
+              const o = Math.max(0, 1 - age / 0.9);
+              const r = (b.kind === 'puff' ? 0.16 : 0.12) * (1 - age * 0.6);
+              const col = b.kind === 'stars' ? ['#ffe066', '#fff', b.color][i % 3] : i % 2 ? b.color : '#fff';
+              return b.kind === 'stars' ? (
+                <path key={i} d={`M${x} ${y - r * 1.6} L${x + r * 0.5} ${y} L${x} ${y + r * 1.6} L${x - r * 0.5} ${y} Z`} fill={col} opacity={o} transform={`rotate(${age * 400} ${x} ${y})`} />
+              ) : (
+                <circle key={i} cx={x} cy={y} r={r} fill={col} opacity={o} />
+              );
+            })}
+          </g>
+        );
+      })}
+    </g>
+  );
+}
+
+function TurnBar({ deadline, offset }: { deadline: number | null; offset: number }) {
+  if (!deadline) return null;
+  const left = Math.max(0, deadline - (Date.now() + offset));
+  return <i key={deadline} className="ld-timer" style={{ animationDuration: `${left}ms` }} />;
 }
 
 function View({ view, send, room }: GameViewProps<LView>) {
@@ -249,10 +492,14 @@ function View({ view, send, room }: GameViewProps<LView>) {
   const mySlot = me >= 0 ? view.seats[me].slot : 3;
   // Wie bei Ludo King: deine Farbe unten links
   const rotate = ((3 - mySlot + 4) % 4) * 90;
-  const shown = useAnimatedTokens(view);
+  const motion = useMotion(view);
   const myTurn = me >= 0 && view.turn === me;
   const [rolling, setRolling] = useState(false);
+  const [hover, setHover] = useState<number | null>(null);
   const lastRoll = useRef(view.rollId);
+  const offset = useMemo(() => room.serverNow - Date.now(), [room.serverNow]);
+  const seat3 = view.seats[view.turn];
+  const threeSixes = view.phase === 'move' && view.dice === 6 && !view.movable.length;
 
   useEffect(() => {
     if (view.rollId !== lastRoll.current) {
@@ -262,57 +509,55 @@ function View({ view, send, room }: GameViewProps<LView>) {
       const t = setTimeout(() => {
         setRolling(false);
         if (view.dice === 6) sfx('six', ID);
-      }, 560);
+        else if (view.phase === 'move' && !view.movable.length && view.turn === me) sfx('nomove', ID);
+      }, 680);
       return () => clearTimeout(t);
     }
-  }, [view.rollId, view.dice]);
+  }, [view.rollId, view.dice]); // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => {
     if (myTurn && view.phase === 'roll') sfx('turn', ID);
   }, [myTurn, view.phase]);
   useEffect(() => {
-    if (view.phase === 'over' && me >= 0) sfx(view.seats[me].place === 1 ? 'fanfare' : 'fail', ID);
+    if (view.phase === 'over' && me >= 0) sfx(view.seats[me].place === 1 ? 'win' : 'fail', ID);
   }, [view.phase]); // eslint-disable-line react-hooks/exhaustive-deps
 
+  const canRoll = myTurn && view.phase === 'roll' && !motion.busy;
   // Leertaste = würfeln
   useEffect(() => {
     const key = (e: KeyboardEvent) => {
       if (e.code !== 'Space' || e.target instanceof HTMLInputElement || e.target instanceof HTMLTextAreaElement) return;
-      if (myTurn && view.phase === 'roll') {
+      if (canRoll) {
         e.preventDefault();
         send({ type: 'roll' });
       }
     };
     window.addEventListener('keydown', key);
     return () => window.removeEventListener('keydown', key);
-  }, [myTurn, view.phase, send]);
+  }, [canRoll, send]);
 
   const canPick = myTurn && view.phase === 'move' && !rolling;
-  // Figuren auf dem gleichen Feld leicht versetzt zeigen
   const pins = useMemo(() => {
-    const list: { seat: number; token: number; x: number; y: number; slot: number; color: string; movable: boolean }[] = [];
-    view.seats.forEach((seat, k) =>
-      (shown[k] ?? seat.tokens).forEach((p, t) => {
-        const [x, y] = spot(seat.slot, t, p);
-        list.push({ seat: k, token: t, x, y, slot: seat.slot, color: seat.color, movable: canPick && k === me && view.movable.includes(t) });
-      }),
+    const list = view.seats.flatMap((seat, k) =>
+      seat.tokens.map((_, t) => ({ seat: k, token: t, color: seat.color, movable: canPick && k === me && view.movable.includes(t), pose: motion.pose(`${k}-${t}`) })),
     );
-    const groups = new Map<string, typeof list>();
-    for (const p of list) {
-      const key = `${p.x.toFixed(2)},${p.y.toFixed(2)}`;
-      groups.set(key, [...(groups.get(key) ?? []), p]);
-    }
-    const out: (typeof list[number] & { scale: number })[] = [];
-    for (const g of groups.values()) {
-      if (g.length === 1) out.push({ ...g[0], scale: 1 });
-      else
-        g.forEach((p, i) => {
-          const a = (i / g.length) * Math.PI * 2;
-          out.push({ ...p, x: p.x + Math.cos(a) * 0.22, y: p.y + Math.sin(a) * 0.22, scale: 0.7 });
-        });
-    }
-    // Bewegliche zuletzt, damit sie oben liegen
-    return out.sort((a, b) => Number(a.movable) - Number(b.movable) || a.y - b.y);
-  }, [shown, view.seats, view.movable, canPick, me]);
+    // Bewegliche und fliegende zuletzt, damit sie oben liegen
+    return list.sort((a, b) => Number(a.movable) - Number(b.movable) || a.pose.lift - b.pose.lift || a.pose.y - b.pose.y);
+  }, [view.seats, view.movable, canPick, me, motion]);
+
+  // Vorschau: Weg und Ziel der Figur unter der Maus
+  const preview = useMemo(() => {
+    if (hover === null || !canPick || view.dice === null) return null;
+    const seat = view.seats[me];
+    const from = seat.tokens[hover];
+    const to = from < 0 ? 0 : from + view.dice;
+    const path: [number, number][] = [];
+    for (let p = Math.max(0, from + 1); p <= to; p++) path.push(spot(seat.slot, hover, p));
+    if (from < 0) path.push(spot(seat.slot, hover, 0));
+    return { path, color: COLORS[seat.color].main };
+  }, [hover, canPick, view.dice, view.seats, me]);
+  useEffect(() => {
+    if (!canPick) setHover(null);
+  }, [canPick]);
 
   const cardFor = (pos: 'tl' | 'tr' | 'br' | 'bl') => {
     // Position nach Drehung → Slot
@@ -325,56 +570,83 @@ function View({ view, send, room }: GameViewProps<LView>) {
     const active = view.turn === k && view.phase !== 'over';
     const home = seat.tokens.filter((t) => t === GOAL).length;
     return (
-      <div className={`ld-card ${pos}${active ? ' active' : ''}`} style={{ ['--lc' as string]: COLORS[seat.color].main }}>
+      <div className={`ld-card ${pos}${active ? ' active' : ''}${seat.place ? ' done' : ''}`} style={{ ['--lc' as string]: COLORS[seat.color].main }}>
         <div className="ld-card-who">
           {p ? <Avatar name={p.name} color={COLORS[seat.color].main} avatar={p.avatar} size="sm" /> : <span className="ld-bot">🤖</span>}
           <div>
             <strong>{seat.name}</strong>
             <small>
-              {NAME_DE[seat.color]} · {home}/4 im Ziel{seat.place ? ` · Platz ${seat.place}` : ''}
+              <span className="ld-homes">
+                {[0, 1, 2, 3].map((i) => (
+                  <i key={i} className={i < home ? 'on' : ''} />
+                ))}
+              </span>
+              {seat.place ? ` Platz ${seat.place}` : ` ${NAME_DE[seat.color]}`}
             </small>
           </div>
         </div>
-        {active && <Dice value={view.dice} rolling={rolling} canRoll={myTurn && view.phase === 'roll'} onRoll={() => send({ type: 'roll' })} />}
+        {active && (
+          <div className="ld-dice-slot">
+            <Dice value={view.dice} rollId={view.rollId} rolling={rolling} canRoll={canRoll} bad={threeSixes} onRoll={() => send({ type: 'roll' })} />
+          </div>
+        )}
+        {active && <TurnBar deadline={view.deadline} offset={offset} />}
       </div>
     );
   };
 
-  const current = view.seats[view.turn];
+  const winner = view.seats.find((x) => x.place === 1);
+  const iWon = view.phase === 'over' && me >= 0 && view.seats[me].place === 1;
   return (
     <div className="ld">
-      <div className="ld-status">
+      <div className={`ld-status${myTurn && view.phase !== 'over' ? ' mine' : ''}`} key={`${view.turn}-${view.phase}`}>
         {view.phase === 'over' ? (
-          <strong>🏆 {view.seats.find((x) => x.place === 1)?.name} gewinnt!</strong>
+          <strong>🏆 {winner?.name} gewinnt!</strong>
         ) : myTurn ? (
-          <strong>{view.phase === 'roll' ? 'Du bist dran – würfeln! (Leertaste)' : view.movable.length ? 'Wähle eine Figur.' : 'Kein Zug möglich.'}</strong>
+          <strong>{view.phase === 'roll' ? 'Du bist dran – würfeln! (Leertaste)' : rolling ? 'Würfelt …' : view.movable.length ? 'Wähle eine Figur.' : threeSixes ? 'Drei Sechser – Pech gehabt!' : 'Kein Zug möglich.'}</strong>
         ) : (
           <span>
-            <i className="ld-dot" style={{ background: COLORS[current.color].main }} /> {current.name} ist dran …
+            <i className="ld-dot" style={{ background: COLORS[seat3.color].main }} /> {seat3.name} ist dran …
           </span>
         )}
       </div>
       <div className="ld-table">
         {cardFor('tl')}
         {cardFor('tr')}
-        <div className="ld-board">
+        <div className={`ld-board${motion.shake % 2 ? ' shake-a' : motion.shake ? ' shake-b' : ''}`}>
           <svg viewBox="-0.2 -0.2 15.4 15.4">
+            <PinGradients />
             <g transform={`rotate(${rotate} 7.5 7.5)`}>
               <BoardArt />
+              {preview && (
+                <g className="ld-preview" pointerEvents="none">
+                  {preview.path.slice(0, -1).map(([x, y], i) => (
+                    <circle key={i} cx={x} cy={y} r="0.11" fill={preview.color} opacity="0.75" />
+                  ))}
+                  {preview.path.length > 0 && <circle className="ld-target" cx={preview.path[preview.path.length - 1][0]} cy={preview.path[preview.path.length - 1][1]} r="0.42" fill="none" stroke={preview.color} strokeWidth="0.1" strokeDasharray="0.2 0.12" />}
+                </g>
+              )}
               {pins.map((p) => (
                 <Pin
                   key={`${p.seat}-${p.token}`}
-                  x={p.x}
-                  y={p.y}
+                  x={p.pose.x}
+                  y={p.pose.y}
+                  scale={p.pose.scale}
+                  lift={p.pose.lift}
+                  sx={p.pose.sx}
+                  sy={p.pose.sy}
+                  spin={p.pose.spin}
                   color={p.color}
                   active={p.movable}
-                  scale={p.scale}
                   rotate={rotate}
+                  onHover={p.movable ? (on) => setHover(on ? p.token : null) : undefined}
                   onClick={p.movable ? () => send({ type: 'move', token: p.token }) : undefined}
                 />
               ))}
+              <Bursts list={motion.bursts} now={motion.now} />
             </g>
           </svg>
+          {iWon && <Confetti />}
         </div>
         {cardFor('bl')}
         {cardFor('br')}
@@ -425,12 +697,53 @@ const module: GameClientModule = {
     main: { bpm: 112, root: 52, scale: 'major', chords: [0, 3, 4, 0], lead: 'square', pad: 'triangle', bass: true, drums: 'groove', density: 0.3, seed: 33, level: 0.35 },
   },
   sfx: {
-    dice: { wave: 'noise', notes: [0, 0, 0], step: 0.08, dur: 0.06, gain: 0.25, filter: 2500 },
-    six: { wave: 'triangle', notes: [12, 19, 24], step: 0.06, dur: 0.12, gain: 0.2 },
-    hop: { wave: 'sine', notes: [14], dur: 0.05, gain: 0.12 },
-    capture: { wave: 'sawtooth', notes: [7, 0, -5], step: 0.07, dur: 0.14, gain: 0.18, filter: 1400 },
-    goal: { wave: 'triangle', notes: [0, 7, 12, 16], step: 0.07, dur: 0.15, gain: 0.2 },
-    turn: { wave: 'triangle', notes: [7, 12], step: 0.07, dur: 0.12, gain: 0.14 },
+    // Würfel klappert im Becher, kullert und bleibt mit einem Klack liegen
+    dice: (k) => {
+      let at = 0;
+      for (let i = 0; i < 9; i++) {
+        at += k.rnd(0.035, 0.075);
+        const g = 0.32 * (1 - i / 12);
+        k.noise({ at, dur: 0.035, gain: g, filter: k.rnd(2600, 4200), type: 'bandpass', q: 3 });
+        k.tone({ wave: 'triangle', hz: k.rnd(900, 1500), at, dur: 0.03, gain: g * 0.25 });
+      }
+      k.noise({ at: 0.64, dur: 0.06, gain: 0.45, filter: 1800, type: 'bandpass', q: 1.4 });
+      k.tone({ hz: 180, to: 110, at: 0.64, dur: 0.09, gain: 0.35 });
+    },
+    six: (k) => {
+      [0, 4, 7, 12].forEach((n, i) => k.tone({ wave: 'triangle', hz: 784 * Math.pow(2, n / 12), at: i * 0.05, dur: 0.25, gain: 0.16 }));
+      k.tone({ hz: 2637, at: 0.2, dur: 0.4, gain: 0.06 });
+    },
+    nomove: (k) => {
+      k.tone({ wave: 'triangle', hz: 330, to: 250, dur: 0.18, gain: 0.14 });
+      k.tone({ wave: 'triangle', hz: 262, to: 196, at: 0.15, dur: 0.25, gain: 0.14 });
+    },
+    // Hüpfer: weicher «Boing», höher bei jedem Feld (pitch kommt von aussen)
+    hop: (k) => {
+      k.tone({ hz: 520, to: 760, dur: 0.07, gain: 0.16 });
+      k.noise({ dur: 0.025, gain: 0.12, filter: 2200, type: 'bandpass', q: 2 });
+    },
+    out: (k) => {
+      k.tone({ hz: 300, to: 900, dur: 0.16, gain: 0.2 });
+      k.tone({ wave: 'triangle', hz: 1200, at: 0.12, dur: 0.18, gain: 0.1 });
+    },
+    // Rauswurf: Klatsch, Pfiff nach unten, Plumps
+    capture: (k) => {
+      k.noise({ dur: 0.12, gain: 0.55, filter: 3000, sweep: 600, type: 'lowpass' });
+      k.tone({ wave: 'square', hz: 1400, to: 300, at: 0.04, dur: 0.45, gain: 0.07, filter: 2500 });
+      k.tone({ hz: 140, to: 60, at: 0.05, dur: 0.25, gain: 0.4 });
+      k.tone({ hz: 220, to: 120, at: 0.62, dur: 0.12, gain: 0.25 });
+    },
+    goal: (k) => {
+      [0, 4, 7, 12, 16, 19].forEach((n, i) => k.tone({ wave: 'triangle', hz: 523 * Math.pow(2, n / 12), at: i * 0.055, dur: 0.3, gain: 0.15 }));
+      for (let i = 0; i < 6; i++) k.tone({ hz: k.rnd(2500, 4200), at: 0.25 + i * 0.05, dur: 0.12, gain: 0.04 });
+    },
+    turn: (k) => {
+      k.tone({ wave: 'triangle', hz: 659, dur: 0.12, gain: 0.13 });
+      k.tone({ wave: 'triangle', hz: 988, at: 0.08, dur: 0.18, gain: 0.13 });
+    },
+    win: (k) => {
+      [0, 4, 7, 12, 7, 12, 16, 19, 24].forEach((n, i) => k.tone({ wave: i % 2 ? 'triangle' : 'square', hz: 392 * Math.pow(2, n / 12), at: i * 0.1, dur: 0.22, gain: 0.1, filter: 3000 }));
+    },
   },
 };
 

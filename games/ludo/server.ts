@@ -19,9 +19,15 @@ export const START = [0, 13, 26, 39];
 /** Sichere Felder (absolut): Startfelder und Sterne. */
 export const SAFE = [0, 8, 13, 21, 26, 34, 39, 47];
 
-const ROLL_MS = 600;
-const BOT_MS = 900;
-const AUTO_MS = 650;
+/** So lange rollt der Würfel im Browser. */
+const ROLL_MS = 700;
+const BOT_MS = 850;
+const AUTO_MS = 550;
+/** Ein Hüpfer pro Feld im Browser – der nächste Zug wartet, bis die Figur steht. */
+export const HOP_MS = 150;
+export const OUT_MS = 300;
+export const CAPTURE_MS = 650;
+export const OUTRO_MS = 3500;
 
 export interface Seat {
   color: SeatColor;
@@ -50,6 +56,10 @@ export interface LudoState {
   endAtFirst: boolean;
   last: { seat: number; token: number; from: number; to: number; captured: { seat: number; token: number; from: number }[]; id: number } | null;
   moveId: number;
+  /** Wie lange die letzte Zug-Animation im Browser dauert. */
+  animMs: number;
+  /** Ende gezeigt, jetzt dürfen die Resultate kommen. */
+  outroDone: boolean;
   feed: { id: number; text: string }[];
   feedId: number;
   absent: PlayerId[];
@@ -97,11 +107,14 @@ function schedule(ctx: GameContext, s: LudoState) {
   ctx.clearTimer('turn');
   ctx.clearTimer('bot');
   ctx.clearTimer('auto');
+  // Erst weiter, wenn die Figur im Browser fertig gehüpft ist.
+  const wait = s.animMs;
+  s.animMs = 0;
   if (seat.bot || (seat.playerId && s.absent.includes(seat.playerId))) {
     s.deadline = null;
-    ctx.setTimer('bot', s.phase === 'roll' ? BOT_MS : BOT_MS * 0.8);
+    ctx.setTimer('bot', (s.phase === 'roll' ? BOT_MS : BOT_MS * 0.8) + wait);
   } else {
-    s.deadline = ctx.setTimer('turn', s.turnSeconds * 1000);
+    s.deadline = ctx.setTimer('turn', s.turnSeconds * 1000 + wait);
   }
 }
 
@@ -160,6 +173,7 @@ export function move(ctx: GameContext, s: LudoState, token: number) {
     });
   }
   s.last = { seat: s.turn, token, from, to, captured, id: ++s.moveId };
+  s.animMs = (from < 0 ? OUT_MS : (to - from) * HOP_MS) + (captured.length ? CAPTURE_MS : 0);
   let bonus = s.dice === 6;
   if (captured.length) {
     seat.captures += captured.length;
@@ -178,6 +192,8 @@ export function move(ctx: GameContext, s: LudoState, token: number) {
         s.deadline = null;
         ctx.clearTimer('turn');
         ctx.clearTimer('bot');
+        // Letzter Hüpfer, Jubel und Konfetti im Spiel – dann die Resultate
+        ctx.setTimer('outro', s.animMs + OUTRO_MS);
         return;
       }
       bonus = false;
@@ -230,7 +246,7 @@ const ludo: GameModule<LudoState> = {
     minPlayers: 1,
     maxPlayers: 4,
     durationMin: 20,
-    version: '1.0.0',
+    version: '1.1.0',
     enabled: true,
     accent: '#f59e0b',
     tags: ['Brettspiel', 'Würfeln', 'Bis 4'],
@@ -267,6 +283,8 @@ const ludo: GameModule<LudoState> = {
       endAtFirst: boolSetting(settings, 'endAtFirst', true),
       last: null,
       moveId: 0,
+      animMs: 0,
+      outroDone: false,
       feed: [],
       feedId: 0,
       absent: [],
@@ -284,6 +302,7 @@ const ludo: GameModule<LudoState> = {
   },
 
   onTimer(ctx, s, id) {
+    if (id === 'outro') s.outroDone = true;
     if (s.phase === 'over') return;
     if (id === 'pass') {
       nextTurn(ctx, s, false);
@@ -325,7 +344,7 @@ const ludo: GameModule<LudoState> = {
   },
 
   isOver(s) {
-    return s.phase === 'over';
+    return s.phase === 'over' && s.outroDone;
   },
   results(s) {
     return s.seats

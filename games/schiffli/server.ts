@@ -70,6 +70,19 @@ export interface SchiffliState {
   /** Letzte getroffene Felder für Animationen: [Seite, Index]. */
   last: { side: 0 | 1; cells: number[]; at: number } | null;
   absent: PlayerId[];
+  /** Ende gezeigt, jetzt dürfen die Resultate kommen. */
+  outroDone: boolean;
+}
+
+/** So lange bleiben die Meere nach dem letzten Treffer stehen. */
+export const OUTRO_MS = 3800;
+
+function gameOver(ctx: GameContext, s: SchiffliState, winner: PlayerId) {
+  s.phase = 'over';
+  s.winner = winner;
+  s.deadline = null;
+  ctx.clearTimer('turn');
+  ctx.setTimer('outro', OUTRO_MS);
 }
 
 const idx = (x: number, y: number) => y * SIZE + x;
@@ -244,11 +257,8 @@ function startTurn(ctx: GameContext, s: SchiffliState) {
 function endShot(ctx: GameContext, s: SchiffliState, anyHit: boolean) {
   const enemy = s.sides[1 - s.turn];
   if (allSunk(enemy)) {
-    s.phase = 'over';
-    s.winner = s.sides[s.turn].id;
-    s.deadline = null;
-    ctx.clearTimer('turn');
-    log(s, s.winner, `${nameOf(s, s.winner)} hat die ganze Flotte versenkt!`, 'sunk');
+    gameOver(ctx, s, s.sides[s.turn].id);
+    log(s, s.winner!, `${nameOf(s, s.winner!)} hat die ganze Flotte versenkt!`, 'sunk');
     return;
   }
   s.shotsLeft -= 1;
@@ -290,12 +300,7 @@ function after(ctx: GameContext, s: SchiffliState, shooter: Side, target: Side, 
       if (br?.hit) log(s, target.id, `Die Mine trifft ${nameOf(s, shooter.id)} bei ${coord(back)}${br.sunk ? ' – versenkt!' : '!'}`, 'mine');
       else log(s, target.id, `Die Mine landet bei ${nameOf(s, shooter.id)} im Wasser (${coord(back)}).`, 'mine');
       if (br?.sunk) revealAround(shooter, br.sunk);
-      if (allSunk(shooter)) {
-        s.phase = 'over';
-        s.winner = target.id;
-        s.deadline = null;
-        ctx.clearTimer('turn');
-      }
+      if (allSunk(shooter)) gameOver(ctx, s, target.id);
     }
   }
 }
@@ -382,7 +387,7 @@ const schiffli: GameModule<SchiffliState> = {
     minPlayers: 2,
     maxPlayers: 2,
     durationMin: 10,
-    version: '1.0.0',
+    version: '1.1.0',
     enabled: true,
     accent: '#0ea5e9',
     tags: ['1 gegen 1', 'Taktik', 'Klassiker'],
@@ -421,6 +426,7 @@ const schiffli: GameModule<SchiffliState> = {
       logId: 0,
       last: null,
       absent: [],
+      outroDone: false,
     };
     s.deadline = ctx.setTimer('place', s.placeSeconds * 1000);
     return s;
@@ -461,7 +467,8 @@ const schiffli: GameModule<SchiffliState> = {
   },
 
   onTimer(ctx, s, id) {
-    if (id === 'place' && s.phase === 'place') startBattle(ctx, s);
+    if (id === 'outro') s.outroDone = true;
+    else if (id === 'place' && s.phase === 'place') startBattle(ctx, s);
     else if (id === 'turn' && s.phase === 'battle') {
       // Zeit um: Es wird automatisch irgendwohin geschossen.
       const target = s.sides[1 - s.turn];
@@ -520,7 +527,7 @@ const schiffli: GameModule<SchiffliState> = {
   },
 
   isOver(s) {
-    return s.phase === 'over';
+    return s.phase === 'over' && s.outroDone;
   },
   results(s) {
     return s.sides.map((side, k) => ({

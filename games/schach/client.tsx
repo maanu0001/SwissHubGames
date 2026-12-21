@@ -1,9 +1,10 @@
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import type { GameClientModule, GameViewProps } from '../client-sdk.ts';
 import type { PlayerView } from '../../packages/shared/src/protocol.ts';
 import { sfx } from '../sound.ts';
-import { Avatar } from '../ui-kit.tsx';
+import { Avatar, Confetti } from '../ui-kit.tsx';
 import { type Color, type Outcome, PIECE_VALUE, START_FEN, inCheck, kingSquare, legalMoves, parseFen, sqName } from './engine.ts';
+import { diffMoves } from './motion.ts';
 import { pieceUrl } from './pieces.ts';
 import './schach.css';
 
@@ -91,7 +92,9 @@ function Board({
   onMove,
   premove,
   setPremove,
+  overlay,
 }: {
+  overlay?: React.ReactNode;
   fen: string;
   orientation: Color;
   me: Color | null;
@@ -112,6 +115,47 @@ function Board({
   const boardRef = useRef<HTMLDivElement>(null);
   const rightFrom = useRef<number | null>(null);
   const downAt = useRef<{ sq: number; wasSel: boolean } | null>(null);
+  const [hoverSq, setHoverSq] = useState(-1);
+  const pieceEls = useRef(new Map<number, HTMLImageElement>());
+  const prevBoard = useRef<string[]>(pos.board);
+  const dropped = useRef<{ from: number; to: number } | null>(null);
+  const [fading, setFading] = useState<{ sq: number; pc: string; key: number }[]>([]);
+  const fadeKey = useRef(0);
+
+  // Figuren gleiten vom alten aufs neue Feld (wie auf chess.com)
+  useLayoutEffect(() => {
+    const prev = prevBoard.current;
+    prevBoard.current = pos.board;
+    if (prev === pos.board) return;
+    const { moves, gone, jump } = diffMoves(prev, pos.board);
+    if (jump) {
+      setFading([]);
+      return;
+    }
+    const drop = dropped.current;
+    dropped.current = null;
+    const reduce = matchMedia('(prefers-reduced-motion: reduce)').matches;
+    for (const m of moves) {
+      // Selbst hingezogen? Dann steht sie schon dort.
+      if (drop && drop.from === m.from && drop.to === m.to) continue;
+      const el = pieceEls.current.get(m.to);
+      if (!el || reduce) continue;
+      const a = center(m.from);
+      const b = center(m.to);
+      el.classList.add('moving');
+      const anim = el.animate([{ transform: `translate(${(a.x - b.x) * 100}%, ${(a.y - b.y) * 100}%)` }, { transform: 'translate(0, 0)' }], {
+        duration: Math.min(260, 150 + Math.hypot(a.x - b.x, a.y - b.y) * 18),
+        easing: 'cubic-bezier(0.25, 0.8, 0.35, 1)',
+      });
+      anim.onfinish = anim.oncancel = () => el.classList.remove('moving');
+    }
+    if (gone.length && !reduce) {
+      const items = gone.map((g) => ({ ...g, key: ++fadeKey.current }));
+      setFading(items);
+      const t = setTimeout(() => setFading((f) => f.filter((x) => !items.includes(x))), 320);
+      return () => clearTimeout(t);
+    }
+  }, [pos.board]); // eslint-disable-line react-hooks/exhaustive-deps
 
   // Ziele: am Zug = legale Züge, sonst Vorauszug (Stellung, als wärst du dran)
   const targets = useMemo(() => {
@@ -185,7 +229,9 @@ function Board({
     } else setSel(null);
   };
   const move = (e: React.PointerEvent) => {
-    if (drag) setDrag({ ...drag, x: e.clientX, y: e.clientY });
+    if (!drag) return;
+    setDrag({ ...drag, x: e.clientX, y: e.clientY });
+    setHoverSq(sqAt(e.clientX, e.clientY));
   };
   const up = (e: React.PointerEvent) => {
     const sq = sqAt(e.clientX, e.clientY);
@@ -199,8 +245,13 @@ function Board({
     }
     if (!drag) return;
     setDrag(null);
+    setHoverSq(-1);
     if (sq >= 0 && sq !== drag.sq) {
-      if (!tryMove(drag.sq, sq)) sfx('illegal', ID);
+      dropped.current = { from: drag.sq, to: sq };
+      if (!tryMove(drag.sq, sq)) {
+        dropped.current = null;
+        sfx('illegal', ID);
+      }
     } else if (sq === drag.sq && downAt.current?.wasSel) setSel(null);
     downAt.current = null;
   };
@@ -222,7 +273,8 @@ function Board({
       sel === sq ? 'sel' : '',
       premove && (premove.from === sq || premove.to === sq) ? 'pre' : '',
       marks.includes(sq) ? 'mark' : '',
-      checkSq === sq ? 'check' : '',
+      checkSq === sq ? (legalMoves(pos).length ? 'check' : 'check mated') : '',
+      drag && hoverSq === sq ? 'hover' : '',
     ]
       .filter(Boolean)
       .join(' ');
@@ -230,9 +282,24 @@ function Board({
       <div key={sq} className={cls}>
         {col === 0 && <span className="cs-coord rank">{8 - r}</span>}
         {row === 7 && <span className="cs-coord file">{'abcdefgh'[f]}</span>}
-        {pc && !(drag && drag.sq === sq) && <img className={`cs-piece${premove?.from === sq ? ' ghosted' : ''}`} src={pieceUrl(pc)} alt="" draggable={false} />}
+        {fading
+          .filter((f) => f.sq === sq)
+          .map((f) => (
+            <img key={f.key} className="cs-piece fading" src={pieceUrl(f.pc)} alt="" draggable={false} />
+          ))}
+        {pc && !(drag && drag.sq === sq) && (
+          <img
+            ref={(el) => {
+              if (el) pieceEls.current.set(sq, el);
+            }}
+            className={`cs-piece${premove?.from === sq ? ' ghosted' : ''}${sel === sq ? ' lifted' : ''}`}
+            src={pieceUrl(pc)}
+            alt=""
+            draggable={false}
+          />
+        )}
         {pc && drag && drag.sq === sq && <img className="cs-piece ghost" src={pieceUrl(pc)} alt="" draggable={false} />}
-        {targets.includes(sq) && <span className={pc ? 'cs-capture' : 'cs-dot'} />}
+        {targets.includes(sq) && <span key={`t${sel}`} className={pc ? 'cs-capture' : 'cs-dot'} />}
       </div>,
     );
   }
@@ -271,6 +338,7 @@ function Board({
             return <line key={i} x1={a.x} y1={a.y} x2={ex} y2={ey} stroke="rgb(255 170 0 / 0.8)" strokeWidth="0.17" markerEnd="url(#cs-head)" />;
           })}
         </svg>
+        {overlay}
         {promo && (
           <div className={`cs-promo${promoTop ? '' : ' bottom'}`} style={{ left: `${promoFile * 12.5}%` }}>
             {(['Q', 'N', 'R', 'B'] as const).map((t) => (
@@ -381,12 +449,22 @@ function View({ view, send, room }: GameViewProps<CView>) {
   // Wenig Zeit: Warnton (einmal bei 10 s)
   const myLeft = view.me ? left(view.me) : Infinity;
   const warned = useRef(false);
+  const lastTick = useRef(99);
   useEffect(() => {
-    if (view.me && view.clockRunning && view.running === view.me && myLeft < 10_000 && !warned.current) {
+    if (!view.me || !view.clockRunning || view.running !== view.me || view.outcome) return;
+    if (myLeft < 10_000 && !warned.current) {
       warned.current = true;
       sfx('lowtime', ID);
     }
-  }, [myLeft, view.me, view.running, view.clockRunning]);
+    // Unter 10 s tickt die Uhr hörbar
+    const sec = Math.ceil(myLeft / 1000);
+    if (sec < 10 && sec > 0 && sec !== lastTick.current) sfx('tick', ID, { pitch: sec <= 3 ? 5 : 0 });
+    lastTick.current = sec;
+  }, [myLeft, view.me, view.running, view.clockRunning, view.outcome]);
+  useEffect(() => {
+    if (view.moves.length === 0 && !view.outcome) sfx('start', ID);
+  }, []); // eslint-disable-line react-hooks/exhaustive-deps
+  const [hideResult, setHideResult] = useState(false);
 
   const bottom: Color = orientation;
   const top: Color = orientation === 'w' ? 'b' : 'w';
@@ -431,6 +509,19 @@ function View({ view, send, room }: GameViewProps<CView>) {
             premove={premove}
             setPremove={setPremove}
             onMove={(from, to, promo) => send({ type: 'move', from, to, promo })}
+            overlay={
+              o && !hideResult ? (
+                <div className="cs-over" onClick={() => setHideResult(true)}>
+                  <div className={`cs-over-card${o.winner && o.winner === view.me ? ' won' : o.winner && view.me ? ' lost' : ''}`}>
+                    <span className="cs-over-icon">{o.winner ? (o.winner === view.me ? '🏆' : view.me ? '🏳️' : '♚') : '🤝'}</span>
+                    <strong>{o.winner ? (view.me ? (o.winner === view.me ? 'Du gewinnst!' : 'Verloren') : `${colorName(o.winner)} gewinnt`) : 'Remis'}</strong>
+                    <span>{RESULT_TEXT[o.result]}</span>
+                    <small>Klick, um das Brett anzuschauen</small>
+                  </div>
+                  {o.winner && o.winner === view.me && <Confetti />}
+                </div>
+              ) : null
+            }
           />
           {bar(bottom)}
         </div>
@@ -557,16 +648,57 @@ const module: GameClientModule = {
     main: { bpm: 70, root: 48, scale: 'dorian', chords: [0, 3, 5, 4], lead: 'sine', pad: 'sine', bass: false, drums: 'none', density: 0.12, seed: 64, level: 0.25 },
   },
   sfx: {
-    move: { wave: 'noise', notes: [0], dur: 0.06, gain: 0.35, filter: 1400 },
-    capture: { wave: 'noise', notes: [0], dur: 0.1, gain: 0.5, filter: 2200 },
-    check: { wave: 'triangle', notes: [12, 16], step: 0.05, dur: 0.12, gain: 0.25 },
-    castle: { wave: 'noise', notes: [0, 0], step: 0.08, dur: 0.06, gain: 0.35, filter: 1400 },
-    promote: { wave: 'triangle', notes: [7, 12, 19], step: 0.06, dur: 0.12, gain: 0.25 },
-    mate: { wave: 'triangle', notes: [0, 4, 7, 12], step: 0.09, dur: 0.2, gain: 0.25 },
-    end: { wave: 'sine', notes: [12, 7, 0], step: 0.12, dur: 0.25, gain: 0.22 },
-    premove: { wave: 'sine', notes: [19], dur: 0.05, gain: 0.12 },
-    illegal: { wave: 'square', notes: [-5], dur: 0.08, gain: 0.08, filter: 800 },
-    lowtime: { wave: 'square', notes: [24, 24], step: 0.12, dur: 0.06, gain: 0.12, filter: 3000 },
+    // Holzfigur aufs Brett: kurzer Klack mit etwas Körper
+    move: (k) => {
+      k.noise({ dur: 0.045, gain: 0.55, filter: k.rnd(1700, 2100), type: 'bandpass', q: 1.6 });
+      k.tone({ hz: 210, to: 140, dur: 0.07, gain: 0.32 });
+      k.tone({ wave: 'triangle', hz: 1150, dur: 0.025, gain: 0.06 });
+    },
+    // Schlagen: härter, heller, mit kleinem Nachklack
+    capture: (k) => {
+      k.noise({ dur: 0.05, gain: 0.75, filter: 2600, type: 'bandpass', q: 1.2 });
+      k.tone({ hz: 260, to: 150, dur: 0.08, gain: 0.4 });
+      k.noise({ at: 0.035, dur: 0.04, gain: 0.35, filter: 3400, type: 'bandpass', q: 2 });
+      k.tone({ wave: 'triangle', hz: 1500, at: 0.035, dur: 0.03, gain: 0.08 });
+    },
+    castle: (k) => {
+      for (const at of [0, 0.11]) {
+        k.noise({ at, dur: 0.045, gain: 0.5, filter: 1900, type: 'bandpass', q: 1.6 });
+        k.tone({ hz: 200, to: 135, at, dur: 0.07, gain: 0.3 });
+      }
+    },
+    check: (k) => {
+      k.noise({ dur: 0.045, gain: 0.5, filter: 1900, type: 'bandpass', q: 1.6 });
+      k.tone({ hz: 210, to: 140, dur: 0.07, gain: 0.3 });
+      k.tone({ wave: 'triangle', hz: 1046, at: 0.03, dur: 0.22, gain: 0.14 });
+      k.tone({ hz: 1568, at: 0.06, dur: 0.3, gain: 0.08 });
+    },
+    promote: (k) => {
+      k.noise({ dur: 0.045, gain: 0.5, filter: 1900, type: 'bandpass', q: 1.6 });
+      [0, 4, 7, 12].forEach((n, i) => k.tone({ wave: 'triangle', hz: 659 * Math.pow(2, n / 12), at: 0.03 + i * 0.05, dur: 0.2, gain: 0.12 }));
+    },
+    mate: (k) => {
+      k.noise({ dur: 0.06, gain: 0.7, filter: 2400, type: 'bandpass', q: 1.2 });
+      k.tone({ hz: 260, to: 120, dur: 0.12, gain: 0.4 });
+      [0, 4, 7, 12].forEach((n, i) => k.tone({ wave: 'triangle', hz: 392 * Math.pow(2, n / 12), at: 0.15 + i * 0.09, dur: 0.5, gain: 0.13 }));
+    },
+    end: (k) => {
+      [12, 7, 3, 0].forEach((n, i) => k.tone({ wave: 'sine', hz: 440 * Math.pow(2, n / 12), at: i * 0.12, dur: 0.35, gain: 0.14 }));
+    },
+    start: (k) => {
+      k.tone({ wave: 'triangle', hz: 523, dur: 0.18, gain: 0.12 });
+      k.tone({ wave: 'triangle', hz: 784, at: 0.1, dur: 0.3, gain: 0.12 });
+    },
+    premove: (k) => k.tone({ hz: 1760, dur: 0.05, gain: 0.08 }),
+    illegal: (k) => {
+      k.tone({ wave: 'square', hz: 196, dur: 0.09, gain: 0.07, filter: 900 });
+      k.tone({ wave: 'square', hz: 185, at: 0.09, dur: 0.12, gain: 0.07, filter: 900 });
+    },
+    lowtime: (k) => {
+      k.tone({ wave: 'square', hz: 1760, dur: 0.07, gain: 0.08, filter: 3000 });
+      k.tone({ wave: 'square', hz: 1760, at: 0.12, dur: 0.07, gain: 0.08, filter: 3000 });
+    },
+    tick: (k) => k.noise({ dur: 0.02, gain: 0.18, filter: 5000, type: 'bandpass', q: 4 }),
   },
 };
 
