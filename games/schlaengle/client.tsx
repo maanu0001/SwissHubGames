@@ -4,6 +4,7 @@ import { sfx } from '../sound.ts';
 import { Avatar, drawAvatar } from '../ui-kit.tsx';
 import { BASE_SPEED, BOOST_MIN, BOOST_SPEED, turnRate, viewWidth } from './server.ts';
 import './schlaengle.css';
+import { attachTouchStick } from '../touch-stick.ts';
 
 interface SnakeInfo {
   id: string;
@@ -355,6 +356,8 @@ function Arena({ view, frames, input, playing }: { view: SView; frames: GameView
     let keyBoost = false;
     let sentBoost = false;
     const aim = (e: PointerEvent) => {
+      // Finger steuern über den Joystick (siehe unten), nicht über die Position auf dem Feld
+      if (e.pointerType === 'touch') return;
       const r = cv.getBoundingClientRect();
       const dx = e.clientX - (r.left + r.width / 2);
       const dy = e.clientY - (r.top + r.height / 2);
@@ -406,6 +409,13 @@ function Arena({ view, frames, input, playing }: { view: SView; frames: GameView
     window.addEventListener('keydown', key);
     window.addEventListener('keyup', key);
     window.addEventListener('blur', blur);
+    const detachStick = attachTouchStick(cv, {
+      onMove: (v) => {
+        angle = v.angle;
+        ctl.current.angle = angle;
+        if (performance.now() - sentAt > 16) flush();
+      },
+    });
     const boostEvent = (e: Event) => {
       mouseBoost = (e as CustomEvent<boolean>).detail;
       flush();
@@ -413,6 +423,7 @@ function Arena({ view, frames, input, playing }: { view: SView; frames: GameView
     window.addEventListener('sl-boost', boostEvent);
     return () => {
       clearInterval(id);
+      detachStick();
       if (sentBoost) send.current({ t: 'aim', a: angle, b: false });
       cv.removeEventListener('pointermove', aim);
       cv.removeEventListener('pointerdown', down);
@@ -556,7 +567,7 @@ const module: GameClientModule = {
   View,
   Cover,
   howTo: [
-    'Deine Schlange folgt frei der Maus oder deinem Finger.',
+    'Deine Schlange folgt frei der Maus. Auf dem Handy: Daumen irgendwo aufs Feld legen und ziehen (Joystick), zweiter Finger oder «Schub» gibt Tempo.',
     'Leuchtende Punkte machen dich länger und dicker.',
     'Klick, Leertaste oder «Schub»: Tempo! Kostet Länge, die als Punkte hinten rausfällt.',
     'Kopf gegen eine andere Schlange oder den Rand: Du zerfällst zu Punkten und startest neu.',

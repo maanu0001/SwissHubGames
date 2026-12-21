@@ -68,3 +68,21 @@
   .sl-feed { top: 0.5rem; max-width: 48%; }
   .sl-len strong { font-size: 1.2rem; }
 }
+
+/* Handy: Arena füllt den Bildschirm, Schub-Knopf für den rechten Daumen */
+@media (max-width: 640px) {
+  .sl-arena { aspect-ratio: auto; height: calc(100dvh - 13rem - env(safe-area-inset-bottom)); min-height: 18rem; max-height: none; }
+}
+@media (max-height: 520px) and (orientation: landscape) {
+  .sl-arena { aspect-ratio: auto; height: calc(100dvh - 1.5rem); max-height: none; }
+}
+@media (pointer: coarse) {
+  .sl-stage { container-type: inline-size; }
+  .sl-boost {
+    left: auto; right: 0.7rem; transform: none;
+    bottom: calc(min(20cqw, 20cqh) + 1.6rem);
+    width: 4.6rem; height: 4.6rem; padding: 0; border-radius: 99px;
+    -webkit-touch-callout: none;
+  }
+  .sl-boost:active { transform: scale(0.94); }
+}

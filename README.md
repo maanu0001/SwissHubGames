@@ -25,6 +25,8 @@ Spiele, die allein gehen, haben auf der Startseite **Sofort spielen**: ein eigen
 
 Dazu für alle: **Avatare** (32 freche Gamer-Figuren als SVG und 12 Farben, auf der Startseite oder per Klick auf den eigenen Avatar im Raum; mit Discord-Konto baut man sich unter `/profil` aus Kopf, Farbe, Augen, Mund, Hut und Extra einen eigenen), **Musik und Effekte** pro Spiel mit Reglern oben rechts, und **Verlassen und wieder beitreten**: Wer eine laufende Runde verlässt, behält den Platz und sieht auf der Startseite «Du warst in einer laufenden Runde – wieder beitreten». Auch nach dem Spiel kommt man mit den Abendpunkten zurück, solange der Raum besteht.
 
+**Auf dem Handy** läuft alles im Browser und passt sich an: Navigation unten (Magazin, Spieler, Chat), zwei Cover nebeneinander im Magazin, eine Startleiste für den Host, ein kompakter Spielrahmen und quer gehalten eine schmale Leiste rechts. In Fondue.io und Schlängle steuert ein Daumen-Joystick (Daumen irgendwo aufs Feld legen und ziehen), Teilen, Füttern und Schub sind grosse Knöpfe für den rechten Daumen. Über «Zum Home-Bildschirm» startet SwissHub Games wie eine App im Vollbild.
+
 ## Schnellstart
 
 ```bash

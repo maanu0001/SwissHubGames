@@ -70,3 +70,15 @@
 @keyframes tr-bob { 0%, 100% { translate: 0 0; } 50% { translate: 0 -3px; } }
 @media (prefers-reduced-motion: reduce) { .tr-lane, .tr-cover-road i, .tr-cover-car, .tr-count, .tr-results li, .tr-text .caret { animation: none !important; } }
 .tr-cover-car .flip { display: inline-block; transform: scaleX(-1); }
+
+/* Handy: Text und Eingabe zuerst (die Tastatur deckt sonst alles ab), Strasse kompakt */
+@media (max-width: 640px) {
+  .tr { gap: 0.6rem; }
+  .tr-text { order: 1; padding: 0.8rem 0.9rem; font-size: 1.05rem; line-height: 1.5; }
+  .tr-input { order: 2; }
+  .tr-road { order: 3; padding: 0.35rem 2.4rem 0.35rem 0.4rem; }
+  .tr-results { order: 4; }
+  .tr-lane { height: 2rem; }
+  .tr-lane-name { font-size: 10.5px; }
+  .tr-finish { right: 1.8rem; }
+}

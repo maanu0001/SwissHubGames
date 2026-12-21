@@ -18,6 +18,20 @@ export function Room({ room }: { room: RoomView }) {
   useRoomSounds(room);
   const [profileOpen, setProfileOpen] = useState(false);
 
+  // Neue Phase oder neues Spiel: nach oben, damit auf dem Handy der Spielanfang sichtbar ist
+  const gameKey = `${room.phase}:${room.game?.id ?? ''}`;
+  const firstKey = useRef(gameKey);
+  useEffect(() => {
+    if (firstKey.current === gameKey) return;
+    firstKey.current = gameKey;
+    setTab('game');
+    // Handy quer: Kopfzeilen überspringen, damit das Spielfeld den Bildschirm füllt
+    const landscape = window.matchMedia('(max-height: 520px) and (orientation: landscape)').matches;
+    if (landscape && room.phase === 'playing') requestAnimationFrame(() => document.querySelector('.game-body')?.scrollIntoView({ block: 'start' }));
+    else window.scrollTo({ top: 0 });
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [gameKey]);
+
   // Ungelesene Chatnachrichten für die mobile Navigation
   const lastSeen = useRef(room.chat.messages.length);
   const unread = tab === 'chat' ? 0 : Math.max(0, room.chat.messages.filter((m) => m.playerId).length - lastSeen.current);
@@ -26,7 +40,7 @@ export function Room({ room }: { room: RoomView }) {
   }, [tab, room.chat.messages]);
 
   return (
-    <div className="room" data-tab={tab}>
+    <div className="room" data-tab={tab} data-phase={room.phase}>
       <RoomBar room={room} />
       <div className="room-main">
         <div className="stage">
@@ -293,7 +307,7 @@ function Lobby({ room }: { room: RoomView }) {
       </section>
 
       {selected && (
-        <Panel className="settings" edge>
+        <Panel className="settings" edge id="lobby-settings">
           <div style={{ display: 'flex', justifyContent: 'space-between', gap: '1rem', flexWrap: 'wrap', alignItems: 'baseline' }}>
             <h2 className="heading-md" style={{ fontWeight: 800 }}>
               {selected.meta.name}
@@ -334,6 +348,30 @@ function Lobby({ room }: { room: RoomView }) {
             )}
           </div>
         </Panel>
+      )}
+
+      {selected && (
+        // Handy: Startleiste über der Navigation, damit niemand bis ans Ende des Magazins scrollen muss
+        <div className="mobile-start" style={{ ['--accent' as string]: selected.meta.accent }}>
+          <button
+            type="button"
+            className="mobile-start-info"
+            onClick={() => document.getElementById('lobby-settings')?.scrollIntoView({ behavior: 'smooth', block: 'start' })}
+            aria-label={`${selected.meta.name}: Regeln und Einstellungen anzeigen`}
+          >
+            <strong>{selected.meta.name}</strong>
+            <span>{blocker ?? 'Regeln und Einstellungen'}</span>
+          </button>
+          {isHost ? (
+            <button type="button" className="btn btn-primary" disabled={Boolean(blocker)} onClick={() => command('lobby:start')}>
+              <Icon name="play" size={15} /> Starten
+            </button>
+          ) : (
+            <span className="badge">
+              <span className="dot dot-on" /> Warte auf Host
+            </span>
+          )}
+        </div>
       )}
     </>
   );
@@ -648,6 +686,8 @@ function Chat({ room }: { room: RoomView }) {
           disabled={!canWrite}
           onChange={(e) => setText(e.target.value)}
           aria-label="Nachricht"
+          enterKeyHint="send"
+          autoComplete="off"
         />
         <button type="submit" className="btn btn-secondary" disabled={!canWrite || !text.trim()} aria-label="Senden">
           <Icon name="send" size={16} />
