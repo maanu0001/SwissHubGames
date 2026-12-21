@@ -9,7 +9,7 @@
 @keyframes sf-pulse { 50% { box-shadow: 0 0 0 4px color-mix(in srgb, var(--sf) 25%, transparent); } }
 
 .sf-arena { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 1.25rem; align-items: start; }
-@media (max-width: 860px) { .sf-arena { grid-template-columns: 1fr; } .sf-side.own .sf-board { max-width: 20rem; margin: 0 auto; } }
+@media (max-width: 860px) { .sf-arena { grid-template-columns: minmax(0, 1fr); } .sf-side.own .sf-board { max-width: 20rem; margin: 0 auto; } }
 .sf-side { display: grid; gap: 0.5rem; }
 .sf-side header { display: flex; align-items: center; gap: 0.5rem; flex-wrap: wrap; }
 .sf-side header strong { flex: 1; min-width: 0; }
@@ -97,7 +97,7 @@
 
 /* Aufstellen */
 .sf-place { display: grid; grid-template-columns: minmax(0, 1.2fr) minmax(0, 1fr); gap: 1.5rem; align-items: start; }
-@media (max-width: 860px) { .sf-place { grid-template-columns: 1fr; } }
+@media (max-width: 860px) { .sf-place { grid-template-columns: minmax(0, 1fr); } }
 .sf-place-side { display: grid; gap: 0.8rem; align-content: start; }
 .sf-dock { display: flex; flex-wrap: wrap; gap: 0.5rem; }
 .sf-dock-ship {

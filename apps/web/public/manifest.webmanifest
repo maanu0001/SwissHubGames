@@ -1,0 +1,16 @@
+{
+  "name": "SwissHub Games",
+  "short_name": "SwissHub Games",
+  "description": "Partyspiele und Arcade-Games im Browser – allein oder mit Freunden.",
+  "lang": "de-CH",
+  "start_url": "/",
+  "scope": "/",
+  "display": "standalone",
+  "orientation": "any",
+  "background_color": "#0a0b10",
+  "theme_color": "#0a0b10",
+  "icons": [
+    { "src": "/brand/swisshub-logo-128.png", "sizes": "128x128", "type": "image/png" },
+    { "src": "/brand/swisshub-logo-256.png", "sizes": "256x256", "type": "image/png", "purpose": "any" }
+  ]
+}

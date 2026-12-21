@@ -26,7 +26,7 @@
 .sp-hint { font-size: 12.5px; color: var(--ink-subtle); }
 
 .sp-layout { display: grid; grid-template-columns: 15rem minmax(0, 1fr); gap: 1.5rem; align-items: start; }
-@media (max-width: 900px) { .sp-layout { grid-template-columns: 1fr; } .sp-side .sp-card { max-width: 12rem; } }
+@media (max-width: 900px) { .sp-layout { grid-template-columns: minmax(0, 1fr); } .sp-side .sp-card { max-width: 12rem; } }
 .sp-side { display: grid; gap: 0.8rem; }
 .sp-rules { font-size: 13px; padding: 0.7rem 0.8rem; border-radius: 0.8rem; background: var(--sp-soft); border: 1px solid color-mix(in srgb, var(--sp) 30%, transparent); }
 .sp-main { display: grid; gap: 0.9rem; }

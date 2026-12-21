@@ -11,7 +11,7 @@
 .cz-word.known { color: var(--accent); }
 
 .cz-main { display: grid; grid-template-columns: minmax(0, 1fr) 17rem; gap: 1rem; align-items: start; }
-@media (max-width: 860px) { .cz-main { grid-template-columns: 1fr; } }
+@media (max-width: 860px) { .cz-main { grid-template-columns: minmax(0, 1fr); } }
 
 .cz-stage { position: relative; }
 .cz-board { display: grid; gap: 0.6rem; }
@@ -82,3 +82,21 @@
 @keyframes cz-star { 0%, 100% { transform: scale(1) rotate(0); } 50% { transform: scale(1.12) rotate(12deg); } }
 .cz-word { animation: cz-word-in 0.5s var(--ease) both; }
 @keyframes cz-word-in { from { opacity: 0; letter-spacing: 0.5em; } }
+
+/* Handy: Zeichenfläche zuerst, direkt darunter das Tippfeld, Spieler als Leiste */
+@media (max-width: 860px) {
+  .cz-side { display: flex; flex-direction: column; gap: 0.5rem; }
+  .cz-guess { order: 1; }
+  .cz-feed { order: 2; height: 8.5rem; }
+  .cz-scores { order: 3; display: flex; gap: 0.35rem; overflow-x: auto; padding-bottom: 0.2rem; scrollbar-width: none; }
+  .cz-scores li { flex: none; max-width: 11rem; }
+}
+@media (max-width: 640px) {
+  .cz { gap: 0.6rem; }
+  .cz-word { font-size: 1.25rem; flex-wrap: wrap; }
+  .cz-top { gap: 0.5rem; }
+  .cz-tools { gap: 0.45rem; justify-content: center; }
+  .cz-palette { grid-template-columns: repeat(8, minmax(0, 2.4rem)); }
+  .cz-color { width: 100%; height: 1.85rem; }
+  .cz-tool { width: 2.6rem; height: 2.6rem; }
+}

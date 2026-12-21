@@ -1,7 +1,7 @@
 /* Schach – Brett und Uhren im Stil von chess.com */
 .cs { --cs-light: #ebecd0; --cs-dark: #739552; --cs-hl: rgb(255 255 51 / 0.5); --cs-pre: rgb(244 63 94 / 0.55); display: grid; gap: 1rem; }
 .cs-main { display: grid; grid-template-columns: minmax(0, 1fr) 17rem; gap: 1.25rem; align-items: start; }
-@media (max-width: 900px) { .cs-main { grid-template-columns: 1fr; } }
+@media (max-width: 900px) { .cs-main { grid-template-columns: minmax(0, 1fr); } }
 .cs-column { display: grid; gap: 0.45rem; width: 100%; max-width: min(40rem, 78vh); justify-self: center; }
 
 .cs-player { display: flex; align-items: center; gap: 0.6rem; min-height: 2.6rem; }

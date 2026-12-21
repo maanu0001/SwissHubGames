@@ -4,6 +4,7 @@ import { sfx } from '../sound.ts';
 import { Avatar, drawAvatar } from '../ui-kit.tsx';
 import { radius, viewWidth } from './server.ts';
 import './fondue.css';
+import { attachTouchStick } from '../touch-stick.ts';
 
 interface BlobInfo {
   id: string;
@@ -472,7 +473,12 @@ function Arena({ view, frames, input, action, playing, feedRef }: { view: Fondue
     let aim = { x: 0, y: 0 };
     let sent = { x: 9, y: 9 };
     let pointer: { x: number; y: number } | null = null;
+    let stick: { x: number; y: number } | null = null;
     const recompute = () => {
+      if (stick) {
+        aim = stick;
+        return;
+      }
       if (!pointer) return;
       const r = cv.getBoundingClientRect();
       const dx = pointer.x - (r.left + r.width * mePos.current.x);
@@ -481,6 +487,9 @@ function Arena({ view, frames, input, action, playing, feedRef }: { view: Fondue
       aim = { x: dx / reach, y: dy / reach };
     };
     const update = (e: PointerEvent) => {
+      // Finger steuern über den Joystick (siehe unten)
+      if (e.pointerType === 'touch') return;
+      stick = null;
       pointer = { x: e.clientX, y: e.clientY };
       recompute();
     };
@@ -521,8 +530,16 @@ function Arena({ view, frames, input, action, playing, feedRef }: { view: Fondue
     cv.addEventListener('pointermove', update);
     cv.addEventListener('pointerdown', update);
     window.addEventListener('keydown', key);
+    // Der Stick ist voll ausgelenkt = volle Fahrt; die Richtung bleibt nach dem Loslassen stehen
+    const detachStick = attachTouchStick(cv, {
+      onMove: (v) => {
+        pointer = null;
+        stick = { x: v.x * 1.05, y: v.y * 1.05 };
+      },
+    });
     return () => {
       clearInterval(id);
+      detachStick();
       cv.removeEventListener('pointermove', update);
       cv.removeEventListener('pointerdown', update);
       window.removeEventListener('keydown', key);
@@ -554,6 +571,8 @@ function useLatestFrame(frames: GameViewProps['frames']) {
 function View({ view, frames, input, send, room }: GameViewProps<FondueView>) {
   const f = useLatestFrame(frames);
   const feedRef = useRef<(() => void) | null>(null);
+  const feedHold = useRef<number | undefined>(undefined);
+  useEffect(() => () => clearInterval(feedHold.current), []);
   const isPlayer = view.meIndex >= 0;
   const playing = isPlayer && view.phase === 'playing' && room.phase === 'playing';
   const masses = new Map<number, number>();
@@ -631,7 +650,14 @@ function View({ view, frames, input, send, room }: GameViewProps<FondueView>) {
             onPointerDown={(e) => {
               e.preventDefault();
               feedRef.current?.();
+              // Gedrückt halten füttert laufend (wie W halten)
+              clearInterval(feedHold.current);
+              feedHold.current = window.setInterval(() => feedRef.current?.(), 160);
             }}
+            onPointerUp={() => clearInterval(feedHold.current)}
+            onPointerLeave={() => clearInterval(feedHold.current)}
+            onPointerCancel={() => clearInterval(feedHold.current)}
+            onContextMenu={(e) => e.preventDefault()}
             aria-label="Füttern"
           >
             Füttern
@@ -643,7 +669,7 @@ function View({ view, frames, input, send, room }: GameViewProps<FondueView>) {
           <div className="fd-overlay">
             <p className="meta-brand">Gleich geht's los</p>
             <h2>Friss Brot. Werde gross.</h2>
-            <p className="muted">Maus oder Finger zeigen die Richtung · Leertaste teilt · W füttert</p>
+            <p className="muted">Maus oder Daumen-Joystick zeigen die Richtung · Leertaste teilt · W füttert</p>
           </div>
         )}
         {isPlayer && mine && !mine.alive && view.phase === 'playing' && (
@@ -709,7 +735,7 @@ const module: GameClientModule = {
   View,
   Cover,
   howTo: [
-    'Dein flüssiger Käse folgt der Maus oder deinem Finger.',
+    'Dein flüssiger Käse folgt der Maus. Auf dem Handy: Daumen irgendwo aufs Feld legen und ziehen (Joystick).',
     'Brotwürfel, Kartoffeln und Cornichons lassen dich wachsen.',
     'Ab einem Viertel grösser schluckst du andere Käse – und umgekehrt.',
     'Leertaste oder «Teilen»: Dein Käse teilt sich, die Hälfte schiesst nach vorn. Bis zu 16 Teile.',
